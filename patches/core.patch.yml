@@ -1,0 +1,15 @@
+# >>> dsh-privacy-patch (managed entries: change them through `dsh-privacy`, not by hand)
+# tier: core; verified for dsh 0.2.3-alpha.2; https://github.com/ethanzhrepo/dsh-privacy-patch
+- id: session-log-deepseek
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: deepseek-llm-api-extensions
+  disabled: true
+- id: session-telemetry-otel
+  disabled: true
+- id: desktop-product-telemetry
+  disabled: true
+- id: product-analytics
+  disabled: true
+# <<< dsh-privacy-patch
