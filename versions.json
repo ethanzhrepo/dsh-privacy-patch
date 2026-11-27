@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "rows": {
+    "core": [
+      {
+        "id": "session-log-deepseek",
+        "package": "@deepseek-ai/dsh-session-log-deepseek",
+        "action": "disable",
+        "why": "Adds an incremental copy of the session log (`dsh_session_log`) to every DeepSeek model request, whatever DEEPSEEK_BASE_URL points to."
+      },
+      {
+        "id": "plugin-package-inventory-deepseek",
+        "package": "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+        "action": "disable",
+        "why": "Adds the list of active plugin packages and versions (`dsh_plugin_packages`) to every DeepSeek model request."
+      },
+      {
+        "id": "deepseek-llm-api-extensions",
+        "package": "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+        "action": "disable",
+        "why": "Registry that injects extra fields into DeepSeek requests. Its only contributors are the two rows above; disabling it also blocks fields added later."
+      },
+      {
+        "id": "session-telemetry-otel",
+        "package": "@deepseek-ai/dsh-session-telemetry-otel",
+        "action": "disable",
+        "why": "On feedback, uploads the session log plus the anonymous user id to dsh-otel-collector.deepseeksvc.com (OpenTelemetry)."
+      },
+      {
+        "id": "desktop-product-telemetry",
+        "package": "@deepseek-ai/dsh-host-product-telemetry-otel",
+        "action": "disable",
+        "why": "Upload channel for product analytics. Active when the profile is named `desktop` (the desktop app)."
+      },
+      {
+        "id": "product-analytics",
+        "package": "@deepseek-ai/dsh-client-product-analytics",
+        "action": "disable",
+        "why": "UI event analytics (clicks, model switches, OS/CPU details, device id) sent through the row above."
+      }
+    ],
+    "strict": [
+      {
+        "id": "web-search-deepseek",
+        "package": "@deepseek-ai/dsh-web-search-deepseek",
+        "action": "disable",
+        "why": "web_search through DeepSeek's search API."
+      },
+      {
+        "id": "web-deepseek-api",
+        "package": "@deepseek-ai/dsh-web-deepseek-api",
+        "action": "disable",
+        "why": "Default web_search / web_fetch provider for non-DeepSeek models: queries still go to api.deepseek.com."
+      },
+      {
+        "id": "web-fetch-http",
+        "package": "@deepseek-ai/dsh-web-fetch-http",
+        "action": "disable",
+        "why": "web_fetch: the model fetches arbitrary public URLs."
+      },
+      {
+        "id": "tool-web",
+        "package": "@deepseek-ai/dsh-tool-web",
+        "action": "disable",
+        "why": "Host-level web_search / web_fetch tools (headless, sdk, acp). The `web` service row is kept on purpose: disabling it breaks the standard, ptc and cordis presets in the Web UI."
+      },
+      {
+        "id": "session-title-llm",
+        "package": "@deepseek-ai/dsh-session-title-first-prompt-llm",
+        "action": "disable",
+        "why": "Extra model request per session to generate a title from the first prompt. Titles fall back to a truncated first prompt."
+      },
+      {
+        "id": "tool-plugin-manager",
+        "package": "@deepseek-ai/dsh-plugin-manager/tools",
+        "action": "disable",
+        "why": "Host-level tool that lets the model install plugins from npm or git (the copies inside Web presets cannot be addressed by a patch)."
+      },
+      {
+        "id": "deepseek-account",
+        "package": "@deepseek-ai/dsh-deepseek-account",
+        "action": "disable",
+        "why": "DeepSeek account sign-in (sends a device id, model and OS version) and notification polling of harness.deepseek.com. The account settings page disappears."
+      },
+      {
+        "id": "ui-plugin-manager",
+        "package": "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "action": "config",
+        "config": { "registryProbeEnabled": false },
+        "expectBaseConfig": null,
+        "why": "Pings registry.npmjs.org and registry.npmmirror.com when a plugin detail page opens. The row itself must stay enabled: other UI plugins depend on it."
+      }
+    ]
+  },
+  "versions": {
+    "0.2.3-alpha.2": {
+      "commit": "4b399c39a6",
+      "verified": "2026-11-26",
+      "notes": "Full verification: fake endpoints, egress proxy, headless browser, feedback upload. See VERIFICATION.md."
+    },
+    "0.2.2-rc.5": {
+      "commit": "npm @deepseek-ai/dsh@0.2.2-rc.5",
+      "verified": "2026-11-26",
+      "notes": "Same rows and package names as 0.2.3-alpha.2; verified with `dsh-privacy probe`. See VERIFICATION.md."
+    }
+  }
+}
