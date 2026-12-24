@@ -6,7 +6,19 @@
 
 不改 dsh 源码，只改 dsh 自己的配置文件；随时可以卸载。
 
-> 非官方社区项目，与 DeepSeek 无关。
+> 非官方社区项目，与 DeepSeek 无关。仅针对已验证的 CLI / Web 版本（不支持桌面 App），遇到未验证版本默认拒绝运行，避免 dsh 升级后静默失效。
+
+## 支持的 dsh 版本
+
+| dsh 版本 | 验证日期 |
+|---|---|
+| `0.4.0-alpha.1`（npm `alpha` / `master`） | 2026-12-23 |
+| `0.3.0-rc.5`（npm `next`） | 2026-12-23 |
+| `0.3.0-rc.4`（npm `latest` 默认版本） | 2026-12-23 |
+| `0.2.3-alpha.2` | 2026-11-26 |
+| `0.2.2-rc.5` | 2026-11-26 |
+
+验证方法和结果见 [VERIFICATION.md](VERIFICATION.md)。其他版本可加 `--allow-unverified` 自行跑 `check` 和 `probe` 确认。
 
 ## 效果
 
@@ -111,18 +123,6 @@ node bin/dsh-privacy.mjs unpin-anonymous-id   # 恢复原来的 id
 
 - **桌面 App 不支持。** 桌面版的 `desktop` profile 只能由 Electron 应用管理，命令行运行不了，没法安装和检查；此外桌面版包含私有的 `remote-config`（拉取 `harness.deepseek.com/api/v0/config`）和自动更新检查，不在 CLI 组合里。
 - **每个 profile 要分别安装。** 没装的 profile 照常上报。
-
-## 支持的 dsh 版本
-
-| dsh 版本 | 验证日期 |
-|---|---|
-| `0.4.0-alpha.1`（npm `alpha` / `master`） | 2026-12-23 |
-| `0.3.0-rc.5`（npm `next`） | 2026-12-23 |
-| `0.3.0-rc.4`（npm `latest` 默认版本） | 2026-12-23 |
-| `0.2.3-alpha.2` | 2026-11-26 |
-| `0.2.2-rc.5` | 2026-11-26 |
-
-验证方法和结果见 [VERIFICATION.md](VERIFICATION.md)。
 
 ## 安全性
 

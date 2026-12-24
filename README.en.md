@@ -6,7 +6,19 @@ Makes [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`
 
 It does not change the dsh source, only dsh's own config files, and it can be uninstalled at any time.
 
-> Unofficial community project, not affiliated with DeepSeek.
+> Unofficial community project, not affiliated with DeepSeek. Targets verified CLI / Web releases only (not the desktop app); unverified versions are refused by default so upgrades cannot silently break protection.
+
+## Supported dsh versions
+
+| dsh | Verified |
+|---|---|
+| `0.4.0-alpha.1` (npm `alpha` / `master`) | 2026-12-23 |
+| `0.3.0-rc.5` (npm `next`) | 2026-12-23 |
+| `0.3.0-rc.4` (npm `latest` default) | 2026-12-23 |
+| `0.2.3-alpha.2` | 2026-11-26 |
+| `0.2.2-rc.5` | 2026-11-26 |
+
+How this was verified: [VERIFICATION.md](VERIFICATION.md). For other versions, pass `--allow-unverified` and judge `check` and `probe` yourself.
 
 ## Effect
 
@@ -97,18 +109,6 @@ It removes only what this tool wrote. Your own config stays as it was.
 
 - **The desktop app is not supported.** Its `desktop` profile is managed exclusively by the Electron app and cannot run from the CLI, so it cannot be installed or checked. The desktop app also bundles private features such as `remote-config` (`https://harness.deepseek.com/api/v0/config`) and auto-update checks outside the CLI profiles.
 - **Install per profile.** Profiles without it keep uploading.
-
-## Supported dsh versions
-
-| dsh | Verified |
-|---|---|
-| `0.4.0-alpha.1` (npm `alpha` / `master`) | 2026-12-23 |
-| `0.3.0-rc.5` (npm `next`) | 2026-12-23 |
-| `0.3.0-rc.4` (npm `latest` default) | 2026-12-23 |
-| `0.2.3-alpha.2` | 2026-11-26 |
-| `0.2.2-rc.5` | 2026-11-26 |
-
-How this was verified: [VERIFICATION.md](VERIFICATION.md).
 
 ## Security
 
