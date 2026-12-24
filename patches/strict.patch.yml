@@ -1,32 +1,32 @@
-# >>> dsh-privacy-patch (managed entries: change them through `dsh-privacy`, not by hand)
-# tier: core+strict; verified for dsh 0.2.3-alpha.2; https://github.com/ethanzhrepo/dsh-privacy-patch
-- id: session-log-deepseek
+# >>> dsh-privacy-patch: entries marked "# dsh-privacy-patch" are managed by `dsh-privacy`
+# tier: core+strict; verified for dsh 0.4.0-alpha.1; https://github.com/ethanzhrepo/dsh-privacy-patch
+- id: session-log-deepseek # dsh-privacy-patch
   disabled: true
-- id: plugin-package-inventory-deepseek
+- id: plugin-package-inventory-deepseek # dsh-privacy-patch
   disabled: true
-- id: deepseek-llm-api-extensions
+- id: deepseek-llm-api-extensions # dsh-privacy-patch
   disabled: true
-- id: session-telemetry-otel
+- id: session-telemetry-otel # dsh-privacy-patch
   disabled: true
-- id: desktop-product-telemetry
+- id: desktop-product-telemetry # dsh-privacy-patch
   disabled: true
-- id: product-analytics
+- id: product-analytics # dsh-privacy-patch
   disabled: true
-- id: web-search-deepseek
+- id: web-search-deepseek # dsh-privacy-patch
   disabled: true
-- id: web-deepseek-api
+- id: web-deepseek-api # dsh-privacy-patch
   disabled: true
-- id: web-fetch-http
+- id: web-fetch-http # dsh-privacy-patch
   disabled: true
-- id: tool-web
+- id: tool-web # dsh-privacy-patch
   disabled: true
-- id: session-title-llm
+- id: session-title-llm # dsh-privacy-patch
   disabled: true
-- id: tool-plugin-manager
+- id: tool-plugin-manager # dsh-privacy-patch
   disabled: true
-- id: deepseek-account
+- id: deepseek-account # dsh-privacy-patch
   disabled: true
-- id: ui-plugin-manager
+- id: ui-plugin-manager # dsh-privacy-patch
   config:
     registryProbeEnabled: false
 # <<< dsh-privacy-patch

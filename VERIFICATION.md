@@ -1,5 +1,84 @@
 # 验证记录
 
+## 2026-12-23 跟进验证（`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`）
+
+macOS，Node `24.22.3`（另在 Node `22.13.0` 上跑了本工具单元测试）。
+
+被测版本：
+- **0.4.0-alpha.1**：npm `@deepseek-ai/dsh@0.4.0-alpha.1`（`alpha` 通道，对应上游 `master` tag `dsh-v0.4.0-alpha.1`，commit `e018ed8b99`）；
+- **0.3.0-rc.5**：npm `@deepseek-ai/dsh@0.3.0-rc.5`（`next` 通道，tag `dsh-v0.3.0-rc.5`，commit `42235f1263`）；
+- **0.3.0-rc.4**：npm `@deepseek-ai/dsh@0.3.0-rc.4`（`latest` 默认版本，tag `dsh-v0.3.0-rc.4`，commit `22a53e17f6`）。
+
+所有运行时测试都在临时的 `DSH_HOME` 里进行，模型端点与 OTel 端点指向本机假服务，代理指向记录并拒绝连接的本机代理，没有数据发出本机。
+
+### 1. 上游变更与外联点复核
+
+对照 `dsh-v0.2.3-alpha.2..dsh-v0.4.0-alpha.1` 的全部 bundle 补丁、`apps/cli`、`packages/boot`、遥测/账号/网络/LLM 包源码，以及 `0.4.0-alpha.1` 全部 7 个内置模板激活的约 240 个包源码做全量网络调用扫描（`fetch`、`http(s).request`、`WebSocket`、OTLP exporter、硬编码外部地址）。结论：
+
+- **14 个目标行的 id 与包名全部保持不变**，且没有新的默认外发遥测或模型请求扩展插件进入内置 CLI/Web 模板。
+  - `deepseek-llm-api-extensions` 的注册方仍只有 `session-log-deepseek` 和 `plugin-package-inventory-deepseek`。
+  - 新增的 `@deepseek-ai/dsh-remote-config`（拉取 `https://harness.deepseek.com/api/v0/config`）只包含在桌面端私有的 `apps/desktop-host` 组合中，不在 npm CLI / Web 内置模板里。
+  - 新增的 `@deepseek-ai/dsh-upstream-skills` 虽位于 `base`，但仅在安装并注册了依赖它的外部连接器插件（如 `tencent-meeting`、`wecom`）时才会向 `codeload.github.com` 下载 skill；内置模板无调用方。
+  - `@deepseek-ai/dsh-plugin-market` 仅通过可选 bundle `@deepseek-ai/dsh-experimental-plugin-market-bundle` 挂载；未开启该可选 bundle 时 preset 内的 `tool-plugin-market` 不注册任何工具。
+  - 新增的 `@deepseek-ai/dsh-deepseek-chat-import` 对 `deepseekAccount` 是可选注入；`--strict` 禁用 `deepseek-account` 后仅隐藏账号导入路由，本地 zip 导入正常且不报错。
+- **行为变化**：
+  - **Web 产品分析默认启用（`0.4.0-alpha.1` 起）**：`web-app/cordis.patch.yml` 将 `desktop-product-telemetry` 和 `product-analytics` 的启用条件从仅限 `desktop` 扩展为 `desktop` 以及带有 `runtimeVersion` 的 `web` profile，客户端也移除 `'dshDesktop' in globalThis` 限制，并在 Host 侧额外上报 `context_compression` 事件。核心档已禁用这两行。
+  - **`session-log-deepseek` 主机名限制与新请求头（`0.3.0+`）**：`dsh_session_log` 现在默认只发往 `*.deepseek.com`（除非设置了 `DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS`），载荷新增宿主/shell 环境信息；同时通过 `deepseek-llm-api-extensions` 额外注册了 `x-deepseek-harness-session-type` 与 `x-deepseek-harness-subagent-parent-session-id` 请求头（不受 `config.enabled` 控制，但禁用 `session-log-deepseek` 与 `deepseek-llm-api-extensions` 后均会关闭）。`plugin-package-inventory-deepseek`（`dsh_plugin_packages`）仍无主机名限制，会发往任意 `DEEPSEEK_BASE_URL`。
+  - **`session-telemetry-otel` 与 `DSH_TELEMETRY_DISABLED`（`0.3.0+` / `0.4.0-alpha.1`）**：反馈上报新增宿主与 shell/沙箱环境信息及分批冲刷。`DSH_TELEMETRY_DISABLED`（与 `DSH_TELEMETRY_MODE=DISABLED`）现在同时作用于 `session-telemetry-otel`、`desktop-product-telemetry` 和 `product-analytics`，但仍不覆盖 `session-log-deepseek` 与 `plugin-package-inventory-deepseek`。
+  - **`llm-deepseek` 硬编码请求头**：上下文压缩请求新增 `x-deepseek-harness-compact: 1`。
+  - **新增内置模板**：新增 `sdk-preset`（目标包同 `sdk`，另在 `standard`/`chat`/`ptc`/`cordis` preset 中含 `tool-web` 与 `tool-plugin-manager` 副本）与 `cua-mcp`（纯本地 Computer Use MCP 服务，无模型适配器与遥测行，目标包为 0）。`web` 和 `sdk-preset` 还新增了 `chat` preset（内含 `tool-web`）。
+  - **其余需说明的边界**：
+    - `0.4.0-alpha.1` 新增的 `@deepseek-ai/dsh-auxiliary-model` 在启动时不发请求；未启用 `--strict` 时，`session-title-llm` 会经由它自动优先选用 `deepseek-account/deepseek-flash` 或 `deepseek-official/deepseek-flash`（若配置了 DeepSeek 凭据，即使用第三方主模型，首条消息也会发给 DeepSeek 生成标题）；启用 `--strict` 会直接关闭 `session-title-llm`，无其他默认启用插件调用 `auxiliaryModel`。
+    - `packages/util/plugin-detail`（`plugin-manager` 的传递依赖，`0.2.3-alpha.2` 起已有）在用户手动打开**未安装**的推荐插件详情页时会从 `cdn.jsdelivr.net`、`unpkg.com`、`registry.npmmirror.com` 拉取 README 与图片；`plugin-manager` 的 `detailNpmFileSources` 校验为 `.min(1)`，无法通过配置清空。
+    - `ui-settings-account` 的反馈问卷链接（`contactFormUrl`，飞书表单）仅在用户主动点击时打开外部页面并预填 `uid`/`harness_version`/`device_info`/`screen_resolution`，不会自动请求；Web 插件页的 `listVersions` 仅在用户主动点击刷新时对已安装的第三方 npm 插件查询更新。
+
+### 2. YAML 解析器一致性验证
+
+使用 dsh 自带的 `yaml` 包对 3 个版本 × 7 个模板共 21 份 `--dump-default-config` 输出与 `lib/yaml.mjs` 逐一比对，全部 `ALL IDENTICAL`（无差异）。
+
+### 3. `dsh-privacy probe`（3 个版本 × 2 档 × `headless`、`web`）
+
+`probe` 设置 `DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS=127.0.0.1` 以在本地假端点触发 `dsh_session_log`，并在临时 `DSH_HOME` 中直接使用模板同名 profile（`headless`/`web`）并在 Web 端额外触发一次 `productAnalytics/report` RPC。全部 6 组均输出 `probe OK`，且无任何 `broken` preset、无代理捕获外联：
+
+```
+0.4.0-alpha.1：
+  核心档：
+    headless: without patch: 2 model requests, extra fields [dsh_session_log, dsh_plugin_packages], OTel uploads 0, other egress []
+              with patch:    2 model requests, extra fields [], OTel uploads 0, other egress []
+    web:      without patch: 2 model requests, extra fields [dsh_session_log, dsh_plugin_packages], OTel uploads 2 (feedback 1, product analytics 1), other egress []
+              with patch:    2 model requests, extra fields [], OTel uploads 0 (feedback 0, product analytics 0), other egress []
+  严格档：同上，但打上 patch 后 headless 与 web 均只有 1 个模型请求（会话标题请求消失）。
+
+0.3.0-rc.4 与 0.3.0-rc.5（两版输出相同）：
+  核心档：
+    headless: without patch: 2 model requests, extra fields [dsh_session_log, dsh_plugin_packages], OTel uploads 0, other egress []
+              with patch:    2 model requests, extra fields [], OTel uploads 0, other egress []
+    web:      without patch: 2 model requests, extra fields [dsh_session_log, dsh_plugin_packages], OTel uploads 1, other egress []
+              with patch:    2 model requests, extra fields [], OTel uploads 0, other egress []
+  严格档：同上，但打上 patch 后均只有 1 个模型请求。
+
+headers still sent: user-agent, x-deepseek-harness-user-id, x-deepseek-harness-session-id
+```
+
+### 4. `install` / `check` / `uninstall` 与边界测试
+
+3 个版本分别在全部 7 个内置模板上跑通：核心档 `install` → `check` → 严格档 `install` → `check` → `uninstall`，全部退出码 0：
+
+| 模板 | 核心档写入行数 | 严格档写入行数 |
+|---|---|---|
+| `web` | 6 | 14 |
+| `headless` / `sdk` / `sdk-preset` / `acp` | 4 | 11 |
+| `sdk-minimal` | 3 | 3 |
+| `cua-mcp` | 0（无目标行） | 0（无目标行） |
+
+此外还验证了：
+- 单元测试（`node --test test/unit.test.mjs`）：Node `22.13.0` 与 `24.22.3` 均 8/8 通过，覆盖 YAML 解析器（含流式 `!!js`、含冒号引号键、CRLF、非法语法拒绝）、合并/卸载、编辑条目保留、`v0.1.0` 旧版无行内标记块升级与卸载、行判定、`dshHome`（含 Windows `~\`）、原子写入与备份轮转。
+- 在 `0.4.0-alpha.1` 上实测 `v0.1.0` 旧版 `cordis.patch.yml` 升级与卸载（无重复条目、用户条目保留）、`$DSH_HOME/cordis.patch.yml` 重新打开 `session-log-deepseek` 时 `check` 报 `STILL ON` 退出码 1、未验证版本（`9.9.9`）退出码 2、`DSH_HOME` 尚未存在时执行 `pin-anonymous-id` 自动创建目录并写入。
+
+---
+
+## 2026-11-26 初版验证（`0.2.3-alpha.2`、`0.2.2-rc.5`）
+
 2026-11-26，macOS，Node 24.22.3。
 
 被测版本：
@@ -8,21 +87,21 @@
 
 所有测试都在临时的 `DSH_HOME` 里进行。模型端点和 OTel 端点都指向本地假服务；其余出站连接走本地代理，只记录、不放行。整个过程没有数据发出本机。下文每项都标明在哪个版本上跑过。
 
-## 1. 找出外联点
+### 1. 找出外联点
 
 **源码排查**（只做了 α）：从 `packages/bundle/{base,headless,web-app,sdk-app,sdk-minimal,acp-app}` 的 `cordis.patch.yml` 出发，逐行查对应包源码里的 `fetch`、`http(s).request`、WebSocket、硬编码地址、OTLP exporter，以及 `apps/cli/src` 启动器。结论：
 
 - 只有两个插件往 DeepSeek 模型请求里加附加字段：`session-log-deepseek` 和 `plugin-package-inventory-deepseek`。它们都通过 `deepseek-llm-api-extensions` 注册。
-- `DSH_TELEMETRY_DISABLED` 只作用于 `session-telemetry-otel`。
+- 当时（`0.2.3-alpha.2`）`DSH_TELEMETRY_DISABLED` 只作用于 `session-telemetry-otel`。
 - 启动器不做更新检查。
 - 请求头 `x-deepseek-harness-user-id` / `-session-id` 在 `packages/llm/llm-deepseek/src/adapter.ts` 里写死，没有配置项；用户 id 来自 `$DSH_HOME/.anonymous-user-id`。
 
-README 里标 ※ 的几条，我对照源码逐条核对过：
+README 里标 ※ 的几条，对照源码逐条核对过：
 - 账号登录：`account/deepseek-account/src/index.ts` 的 `auth_exchange` 请求带 `device_id`、`device_model`、`os_version`。
 - 非 DeepSeek 模型的搜索默认值：`web/web/src/index.ts` 的 `OTHER_ROUTE_SEARCH_PROVIDER`，即 `deepseek-search-api`；对应 `web-deepseek-api/src/search.ts` 里的 `https://api.deepseek.com/v1/tools`。
 - 插件页探测：`client/ui-plugin-manager/src/index.ts` 会 ping `registry.npmjs.org` 和 `registry.npmmirror.com`。
-- Markdown 远程图片：`client/ui-primitives/src/markdown/render.tsx` 放行 `http:` / `https:` 图片地址。
-- 产品分析：`client/product-analytics/src/environment.ts` 和 `index.ts` 会附带系统版本、CPU 型号和核数、内存大小、`device_id`、`user_id`。
+- Markdown 远程图片：`client/ui-primitives/src/client/markdown/render.tsx` 放行 `http:` / `https:` 图片地址。
+- 产品分析：`client/product-analytics/src/index.ts` 与 `telemetry/host-environment/src/environment.ts`（旧版在 `client/product-analytics/src/environment.ts`）会附带系统版本、CPU 型号和核数、内存大小、`device_id`、`user_id`。
 
 **运行时**（只做了 α，默认配置）：headless 跑一次任务、web 常驻 45 秒，期间设 `HTTPS_PROXY` / `HTTP_PROXY` 指向记录代理。结果：
 
@@ -32,7 +111,7 @@ README 里标 ※ 的几条，我对照源码逐条核对过：
 
 **浏览器**（只做了 α，默认配置）：无头 Chromium 打开 dsh Web 界面，拦下所有非本机请求。首页加载的过程中没有任何外部请求；没有逐个页面点过。
 
-## 2. 关闭方式
+### 2. 关闭方式
 
 | 检查 | 版本 | 结果 |
 |---|---|---|
@@ -44,7 +123,7 @@ README 里标 ※ 的几条，我对照源码逐条核对过：
 | 版本对不上的 bundle（`engines.dsh` 写成别的版本） | α | 安装时被拒绝。已装的 bundle 在版本对不上后被整个跳过，stderr 一行 `skipping profile bundle`，附加字段重新出现。所以不用 bundle 交付 |
 | patch 里写一个不存在的行 id | α | dsh 只在 stderr 打 `patch: entry "…" not found`，退出码 0 |
 
-## 3. `dsh-privacy probe`
+### 3. `dsh-privacy probe`（初版）
 
 两个版本 × 两档 × headless、web 两个模板，全部 `probe OK`：
 
@@ -58,36 +137,24 @@ README 里标 ※ 的几条，我对照源码逐条核对过：
 headers still sent: user-agent, x-deepseek-harness-user-id, x-deepseek-harness-session-id
 ```
 
-## 4. `install` / `check` / `uninstall`
+### 4. `install` / `check` / `uninstall`（初版）
 
 α 和 rc5 各自在 web、headless、sdk、acp、sdk-minimal 五个随附 profile 上依次跑：核心档 `install` → `check` → 严格档 `install` → `check`。全部退出码 0，每个文件里只有一组本工具的条目。
 
-| 模板 | 核心档写入行数 | 严格档写入行数 |
-|---|---|---|
-| web | 6 | 14 |
-| headless / sdk / acp | 4 | 11 |
-| sdk-minimal | 3 | 3 |
-
-其他情况：
-
-| 场景 | 版本 | 结果 |
-|---|---|---|
-| 随附 profile 第一次用、还没有目录 | α、rc5 | `install` 先让 dsh 生成目录，再写入 |
-| 已有用户条目（`agent-default-model`） | α、rc5 | 本工具的条目追加在后面，用户条目照常生效；`uninstall` 后用户条目原样保留 |
-| 只有 `[]` 的新文件 | α、rc5 | 替换成本工具的条目；`uninstall` 后恢复 `[]` |
-| flow 风格的非空列表 | α、rc5 | 拒绝写入，给出说明，退出码 1，文件不变 |
-| 未验证的 dsh 版本（假 `--version` 输出 `9.9.9`） | α | 拒绝运行，退出码 2 |
-| 用 dsh 自带的 `yaml` 库（2.9.0）重放 Web 设置页的写法：新增一条设置，再把 `ui-plugin-manager` 改成 `registryProbeEnabled: true` | α | 新增的设置行落在两个标记注释之间。`check` 报 `NOT CONFIGURED ui-plugin-manager`，退出码 1。`uninstall` 删掉本工具的 13 条，被改过的那条和用户的设置都保留并给出提示。重新 `install` 后 `check` 通过 |
-| `dsh plugin --profile web add <bundle>` | α | 不改动 profile 的 patch 文件，`check` 仍然通过 |
-| 在 `$DSH_HOME/cordis.patch.yml` 里把 `session-log-deepseek` 重新打开 | α | `check` 报 `STILL ON`，退出码 1 |
-| `pin-anonymous-id` / `unpin-anonymous-id` | α | 固定后请求头 `x-deepseek-harness-user-id` 变成公共值；取消后恢复成原来的 id |
+其他场景（均在 α，标注 rc5 的两版都跑过）：
+- 随附 profile 第一次用、还没有目录（α、rc5）：`install` 先让 dsh 生成目录，再写入。
+- 已有用户条目（`agent-default-model`）（α、rc5）：本工具条目追加在后面，卸载后原样保留。
+- 只有 `[]` 的新文件（α、rc5）：替换成本工具条目，卸载后恢复 `[]`。
+- 嵌套 flow 风格的非空列表（α、rc5）：拒绝写入，给出说明，退出码 1，文件不变。
+- 用 dsh 自带的 `yaml` 库（2.9.0）重放 Web 设置页的写法：新增一条设置，再把 `ui-plugin-manager` 改成 `registryProbeEnabled: true`（α）：`check` 失败；`uninstall` 保留被改过的那条和用户设置并给出提示；重新 `install` 后 `check` 通过。
+- `dsh plugin --profile web add <bundle>`（α）：不改动 profile 的 patch 文件，`check` 仍然通过。
+- `pin-anonymous-id` / `unpin-anonymous-id`（α）：固定后请求头变成公共值，取消后恢复原 id。
 
 ## 没有验证的
 
-- **桌面 App**：名为 `desktop` 的 profile 只能由 Electron 应用管理，命令行起不来，本工具不支持。`desktop-product-telemetry`、`product-analytics` 在 web profile 里只在配置层面确认已关闭，没有实际触发上传。
+- **桌面 App**：名为 `desktop` 的 profile 只能由 Electron 应用管理，命令行起不来，本工具不支持。桌面版的 `remote-config`、自动更新以及桌面进程内的产品分析不在本工具覆盖范围。
 - **账号登录和通知轮询**：没有真实账号，只在配置层面确认 `deepseek-account` 已关闭。
 - **`ui-plugin-manager` 的 npm 探测**：只确认了配置值 `registryProbeEnabled: false` 已生效，没有打开插件详情页去触发探测。
-- **Web 设置页真实的保存流程**：上面用 dsh 自带的同一个 `yaml` 库重放了它的写法，没有在浏览器里点过。
+- **Web 设置页真实的保存流程**：仅用 dsh 自带的同一个 `yaml` 库重放过写法，没有在浏览器里点击保存。
 - **不遵守代理设置的连接**：运行时测试看不到，只靠源码排查。
-- **rc5 的源码**：没有逐行排查，靠的是目标行、包名与 α 一致，加上 `probe` 的结果。
 - **Linux 和 Windows**。

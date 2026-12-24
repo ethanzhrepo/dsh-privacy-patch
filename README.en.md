@@ -2,94 +2,117 @@
 
 English | [中文](README.md)
 
-Turns off the data that [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) sends beyond the model request itself: the session-log copy, the plugin inventory, OpenTelemetry feedback telemetry and desktop product analytics. Optionally it also turns off networked features: web search, web fetch, session-title requests and account sign-in.
+Makes [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) send only the requests the model needs to work, and stop uploading the session log, the plugin inventory and telemetry.
 
-dsh source is not modified. The patch disables rows through dsh's own configuration layer (the profile's `cordis.patch.yml`). Every rule is tied to verified dsh versions, and the repo ships a checker and an end-to-end probe so the patch cannot silently stop working after a dsh upgrade.
+It does not change the dsh source, only dsh's own config files, and it can be uninstalled at any time.
 
 > Unofficial community project, not affiliated with DeepSeek.
 
-## What dsh sends by default
+## Effect
 
-| Row id | Default behaviour | Tier |
+### No longer sent
+
+| What dsh sent | Where to | After install |
 |---|---|---|
-| `session-log-deepseek` | Adds an incremental session log (`dsh_session_log`) to every DeepSeek model request: tool input/output, working directory. It goes wherever `DEEPSEEK_BASE_URL` points, third-party gateways included. | core |
-| `plugin-package-inventory-deepseek` | Adds installed plugin names and versions (`dsh_plugin_packages`) to every request. | core |
-| `deepseek-llm-api-extensions` | Registry for the two fields above; disabling it also blocks fields added later. | core |
-| `session-telemetry-otel` | On feedback, uploads the session log and the anonymous id to `dsh-otel-collector.deepseeksvc.com`. | core |
-| `desktop-product-telemetry`, `product-analytics` | Desktop UI events, OS/CPU details, device id. | core |
-| `web-search-deepseek`, `web-deepseek-api`, `web-fetch-http`, `tool-web` | Web search and fetch. With non-DeepSeek models, search still goes to `api.deepseek.com` by default. | strict |
-| `session-title-llm` | One extra model request per session to title it. | strict |
-| `tool-plugin-manager` | Lets the model install plugins from npm or git. | strict |
-| `deepseek-account` | DeepSeek sign-in (device id, model, OS version) and notification polling. | strict |
-| `ui-plugin-manager` | Pings npm registries when a plugin detail opens (probe off; row kept). | strict |
+| A copy of the session log (`dsh_session_log`): the full event record, including the working directory, every tool call's input and output, feedback, host/shell environment (`0.3.0+`), plus two subagent attribution headers (`x-deepseek-harness-session-type`, `x-deepseek-harness-subagent-parent-session-id`) | Inside DeepSeek model requests (`0.3.0+` restricts `dsh_session_log` to `*.deepseek.com` unless `DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS` is set; `0.2.x` sends to any configured API endpoint) | Not sent |
+| The installed plugin list (`dsh_plugin_packages`) | Inside every DeepSeek model request, to your configured API endpoint (third-party gateways included) | Not sent |
+| The session log, host/shell environment (`0.3.0+`), and anonymous id, on feedback | DeepSeek's telemetry server `dsh-otel-collector.deepseeksvc.com` | Not sent |
+| Web (`0.4.0-alpha.1+`) and desktop UI / compaction events with OS version, CPU, memory and device id | Same | Not sent in Web; see "Notes" for the desktop app |
 
-**Core** leaves dsh's features intact. **Strict** removes features.
+All four were captured with fake endpoints: present before install, gone after it (product analytics was verified live on the `web` profile in `0.4.0-alpha.1`; see "Notes" for the desktop app).
 
-Rows marked ※ were confirmed by reading the `0.2.3-alpha.2` source, not observed at runtime: `desktop-product-telemetry`, `product-analytics`, `deepseek-account`, `ui-plugin-manager`, the search default for non-DeepSeek models, and remote Markdown images. Turning them off was confirmed in the merged config only. The session log, the inventory and the OTel feedback upload were observed at runtime.
+### Also turned off with `--strict`
 
-**Desktop app: not supported.** The `desktop` profile is managed exclusively by the Electron app, so `dsh desktop` cannot run from the CLI. `install desktop` therefore cannot verify its result and rolls back. Desktop analytics only run in that profile.
+These are features. Turning them off removes the feature.
 
-## What cannot be turned off by configuration
-
-- The model request itself, including image attachments.
-- Header `x-deepseek-harness-user-id`, a per-install random id. See `pin-anonymous-id` below.
-- Header `x-deepseek-harness-session-id`, random per session.
-- The User-Agent, which includes the dsh version and `dsh-profile/<name>`.
-- `/models` listing requests to your model endpoint.
-- Remote images in Markdown, which the Web UI loads in the browser.
-- Commands the model runs (bash has network access).
-- MCP servers you configure.
-- The `web_search` / `web_fetch` / `plugin_manager` copies inside Web presets. Preset rows cannot be patched by id. In strict mode their providers are off, so calls fail without network access (tested).
-- The desktop app's update check. It is not part of the profile config, and the desktop app is not verified here.
-
-## Supported dsh versions
-
-| dsh | Verified | Notes |
+| Feature | Before | After |
 |---|---|---|
-| `0.2.3-alpha.2` | 2026-11-26 | Full verification |
-| `0.2.2-rc.5` (npm `latest`) | 2026-11-26 | Same rows as alpha.2; `probe` passes for both tiers |
+| Web search and web fetch | Queries go to `api.deepseek.com`, even with other vendors' models ※. Fetch contacts the target site. | Both tools return an error and make no connection |
+| Session titles | One extra model request per session (`0.4.0-alpha.1+` routes through `auxiliary-model`, preferring `deepseek-flash` automatically when DeepSeek credentials are present, even if the primary model is another vendor ※) | Title is the first message, truncated |
+| Model-driven plugin install | The model can install plugins from npm or git | Gone in `headless`, `sdk` and `acp`. Still present inside presets in `web` and `sdk-preset`, because preset internals cannot be patched. It asks for approval unless the session runs with full access. |
+| DeepSeek account sign-in ※ | Sends device id, model and OS version; polls notifications; imports chat history from the signed-in account | The account settings page disappears (local zip chat import still works) |
+| Plugin page network probe ※ | Pings npm and npmmirror when a plugin detail opens | No speed probe (opening the detail page of an **uninstalled** offered bundle still fetches its README/images from jsdelivr / unpkg / npmmirror; `plugin-manager` requires at least one CDN source in its schema so it cannot be cleared by config) |
 
-On any other version, `install`, `check` and `probe` refuse to run and exit with code 2. Use `--allow-unverified` to run them anyway.
+※ The original behaviour was confirmed by reading the source, not observed at runtime. Turning it off was confirmed in the merged config.
+
+### Still sent
+
+None of these can be turned off by configuration:
+
+- **The model request itself**: system prompt, your messages, and the tool results the current step needs.
+- **Request headers**: a per-install anonymous id (`x-deepseek-harness-user-id`, see `pin-anonymous-id`), a per-session id (`x-deepseek-harness-session-id`), and `x-deepseek-harness-compact` on compaction requests.
+- **The User-Agent**, which includes the dsh version and the profile name, so don't put anything sensitive in profile names.
+- **Model list requests** to your API endpoint.
+- **Remote images in model replies**: the browser loads `http(s)` images in Markdown ※.
+- **Commands the model runs**: bash and similar tools have network access.
+- **MCP servers and optional bundles/connectors you install yourself** (such as connectors that fetch remote skills or plugin market indexes).
 
 ## Usage
 
-Requires Node 20+. No dependencies.
+Requires Node 20+ (and whichever Node version your `dsh` requires). No dependencies.
 
 ```sh
-node bin/dsh-privacy.mjs install web [--strict]   # once per profile you use
-node bin/dsh-privacy.mjs check web                # after every dsh upgrade
-node bin/dsh-privacy.mjs probe [--strict]         # end-to-end test against local fakes
+git clone https://github.com/ethanzhrepo/dsh-privacy-patch.git
+cd dsh-privacy-patch
+
+node bin/dsh-privacy.mjs install web        # once for every profile you use
+node bin/dsh-privacy.mjs install headless
+node bin/dsh-privacy.mjs check web          # prints every row; last line OK
+```
+
+- `install <profile> --strict` also turns off the features above.
+- Keep using `dsh web` / `dsh headless` as usual. All shipped templates (`web`, `headless`, `sdk`, `sdk-preset`, `acp`, `sdk-minimal`, and `cua-mcp`, which has no model/telemetry rows to patch) and your own profiles (`install acme`) work the same way.
+- `DSH_HOME` is honoured like dsh does (default `~/.dsh`).
+- For a dsh source checkout, add `--dsh <checkout>/apps/cli/lib/bin.js`.
+
+**After upgrading dsh**, update this repo and check:
+
+```sh
+git pull && node bin/dsh-privacy.mjs check web
+```
+
+A failing `check` means the protection is not in effect. Either dsh renamed something, or another config layer turned an upload back on. If the new dsh version has not been verified here yet, the tool refuses to run (exit code 2). Wait for an update, or run `check` and `probe` with `--allow-unverified` and judge the result yourself.
+
+**See it for yourself:**
+
+```sh
+node bin/dsh-privacy.mjs probe [--strict]
+```
+
+The probe runs dsh twice in a temporary directory, without and then with the patch, against a fake API endpoint and a fake telemetry endpoint, and prints what each run sent. It takes about two minutes, never touches your own dsh config, and nothing leaves the machine.
+
+**Uninstall:**
+
+```sh
 node bin/dsh-privacy.mjs uninstall web
 ```
 
-- `install` writes a marked block into `$DSH_HOME/profiles/<name>/cordis.patch.yml`.
-  - It keeps existing content and makes a backup first.
-  - Uninstall and reinstall find this tool's entries by content, not by the marker comments, because the Web settings writer rewrites the file and may place new rows between the markers. User rows are always kept. If someone edits one of this tool's entries, it is left in place and reported.
-  - It verifies the result with `dsh <profile> --dump-config` and rolls back on failure.
-  - It writes only the rows that profile has, so dsh never prints `patch: entry … not found`.
-- For a dsh source checkout, add `--dsh <checkout>/apps/cli/lib/bin.js`.
-- `print [--strict]` and `patches/*.patch.yml` give a plain file for `dsh <profile> --patch`, without the version gate.
+It removes only what this tool wrote. Your own config stays as it was.
 
-**Why `check` matters.** For an unknown row id, dsh only prints one stderr line and boots normally. A renamed row would therefore silently re-enable the upload. `check` fails in that case. It also fails when another config layer re-enables a row, or when upstream swaps a row's package.
+**Without the script:** `dsh web --patch patches/core.patch.yml` (or `strict.patch.yml`). There is no version check, so you won't be told if it stops working after a dsh upgrade. Profiles that lack some rows print a harmless `patch: entry … not found`.
 
-**What `probe` does.** It runs a throw-away headless profile and a web profile, without and then with the patch.
-- The model and OTel endpoints point at local fakes.
-- All other connections go through a local recording proxy that refuses them.
-- On web, it creates a session, sends a prompt and records feedback.
+**Optional: pin the anonymous id.** `pin-anonymous-id` replaces it with the shared value `00000000-0000-4000-8000-000000000000`; `unpin-anonymous-id` restores yours. The header is still sent. You become indistinguishable from other pinned users, but the value shows you use this tool. It is off by default.
 
-It passes only if:
-- the unpatched run shows the leaks (otherwise the result is inconclusive);
-- the patched run shows none;
-- no preset is broken;
-- model requests still go out.
+### Notes
 
-Nothing leaves the machine. The proxy only sees proxy-aware connections, so treat the result as a lower bound.
+- **The desktop app is not supported.** Its `desktop` profile is managed exclusively by the Electron app and cannot run from the CLI, so it cannot be installed or checked. The desktop app also bundles private features such as `remote-config` (`https://harness.deepseek.com/api/v0/config`) and auto-update checks outside the CLI profiles.
+- **Install per profile.** Profiles without it keep uploading.
 
-**Optional: `pin-anonymous-id` / `unpin-anonymous-id`.** These replace `$DSH_HOME/.anonymous-user-id` with the shared value `00000000-0000-4000-8000-000000000000`. The header is still sent: you become indistinguishable from other pinned users, but the value shows you use this patch.
+## Supported dsh versions
 
-**Why not a bundle?** When a bundle's `engines.dsh` no longer matches, dsh skips the whole bundle with one stderr line and keeps uploading. A dsh upgrade would silently undo the protection.
+| dsh | Verified |
+|---|---|
+| `0.4.0-alpha.1` (npm `alpha` / `master`) | 2026-12-23 |
+| `0.3.0-rc.5` (npm `next`) | 2026-12-23 |
+| `0.3.0-rc.4` (npm `latest` default) | 2026-12-23 |
+| `0.2.3-alpha.2` | 2026-11-26 |
+| `0.2.2-rc.5` | 2026-11-26 |
 
-**`DSH_TELEMETRY_DISABLED`** only disables `session-telemetry-otel`. It does not cover the session log, the inventory or desktop analytics.
+How this was verified: [VERIFICATION.md](VERIFICATION.md).
+
+## Security
+
+What the tool does and does not do, and its safety guarantees and limits: [SECURITY.md](SECURITY.md). It is a few hundred lines of Node.js with no dependencies, small enough to read.
 
 ## License
 

@@ -1,42 +1,43 @@
 {
   "schema": 1,
+  "_comment": "rows: what to turn off. templates: packages each shipped profile must contain on a verified version (a missing one fails check). alwaysPresent: packages a custom or unverified profile must contain, otherwise check cannot confirm anything.",
   "rows": {
     "core": [
       {
         "id": "session-log-deepseek",
         "package": "@deepseek-ai/dsh-session-log-deepseek",
         "action": "disable",
-        "why": "Adds an incremental copy of the session log (`dsh_session_log`) to every DeepSeek model request, whatever DEEPSEEK_BASE_URL points to."
+        "why": "Adds an incremental copy of the session log (`dsh_session_log`, plus host/shell environment since 0.3.0) to DeepSeek model requests (0.3.0+ restricts this to *.deepseek.com unless DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS is set), and registers subagent attribution headers (`x-deepseek-harness-session-type`, `x-deepseek-harness-subagent-parent-session-id`)."
       },
       {
         "id": "plugin-package-inventory-deepseek",
         "package": "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
         "action": "disable",
-        "why": "Adds the list of active plugin packages and versions (`dsh_plugin_packages`) to every DeepSeek model request."
+        "why": "Adds the list of active plugin packages and versions (`dsh_plugin_packages`) to every DeepSeek model request, whatever DEEPSEEK_BASE_URL points to."
       },
       {
         "id": "deepseek-llm-api-extensions",
         "package": "@deepseek-ai/dsh-deepseek-llm-api-extensions",
         "action": "disable",
-        "why": "Registry that injects extra fields into DeepSeek requests. Its only contributors are the two rows above; disabling it also blocks fields added later."
+        "why": "Registry that injects extra fields and headers into DeepSeek requests. Its only contributors are the two rows above; disabling it also blocks fields added later."
       },
       {
         "id": "session-telemetry-otel",
         "package": "@deepseek-ai/dsh-session-telemetry-otel",
         "action": "disable",
-        "why": "On feedback, uploads the session log plus the anonymous user id to dsh-otel-collector.deepseeksvc.com (OpenTelemetry)."
+        "why": "On feedback, uploads the session log, host/shell environment (0.3.0+), and the anonymous user id to dsh-otel-collector.deepseeksvc.com (OpenTelemetry)."
       },
       {
         "id": "desktop-product-telemetry",
         "package": "@deepseek-ai/dsh-host-product-telemetry-otel",
         "action": "disable",
-        "why": "Upload channel for product analytics. Active when the profile is named `desktop` (the desktop app)."
+        "why": "Upload channel for product analytics to dsh-otel-collector.deepseeksvc.com. Active in the `desktop` profile, and since 0.4.0-alpha.1 also active in the `web` profile."
       },
       {
         "id": "product-analytics",
         "package": "@deepseek-ai/dsh-client-product-analytics",
         "action": "disable",
-        "why": "UI event analytics (clicks, model switches, OS/CPU details, device id) sent through the row above."
+        "why": "UI and host product event analytics (clicks, model switches, context compression, OS/CPU/memory details, device id) sent through the row above. Active in `desktop`, and since 0.4.0-alpha.1 also in `web`."
       }
     ],
     "strict": [
@@ -44,7 +45,7 @@
         "id": "web-search-deepseek",
         "package": "@deepseek-ai/dsh-web-search-deepseek",
         "action": "disable",
-        "why": "web_search through DeepSeek's search API."
+        "why": "web_search through DeepSeek's legacy Messages search."
       },
       {
         "id": "web-deepseek-api",
@@ -62,7 +63,9 @@
         "id": "tool-web",
         "package": "@deepseek-ai/dsh-tool-web",
         "action": "disable",
-        "why": "Host-level web_search / web_fetch tools (headless, sdk, acp). The `web` service row is kept on purpose: disabling it breaks the standard, ptc and cordis presets in the Web UI."
+        "why": "Host-level web_search / web_fetch tools (headless, sdk, acp). The `web` service row is kept on purpose: disabling it breaks the standard, chat, ptc and cordis presets in Web and sdk-preset.",
+        "presetCopyOk": true,
+        "presetCopyNote": "its search and fetch providers are off, so calls fail without network access"
       },
       {
         "id": "session-title-llm",
@@ -74,25 +77,124 @@
         "id": "tool-plugin-manager",
         "package": "@deepseek-ai/dsh-plugin-manager/tools",
         "action": "disable",
-        "why": "Host-level tool that lets the model install plugins from npm or git (the copies inside Web presets cannot be addressed by a patch)."
+        "why": "Host-level tool that lets the model install plugins from npm or git (the copies inside Web and sdk-preset presets cannot be addressed by a patch).",
+        "presetCopyOk": true,
+        "presetCopyNote": "still available in presets; installing asks for approval unless the session has full access"
       },
       {
         "id": "deepseek-account",
         "package": "@deepseek-ai/dsh-deepseek-account",
         "action": "disable",
-        "why": "DeepSeek account sign-in (sends a device id, model and OS version) and notification polling of harness.deepseek.com. The account settings page disappears."
+        "why": "DeepSeek account sign-in (sends a device id, model and OS version), chat-history account export, and notification polling of harness.deepseek.com. The account settings page disappears."
       },
       {
         "id": "ui-plugin-manager",
         "package": "@deepseek-ai/dsh-client-ui-plugin-manager",
         "action": "config",
-        "config": { "registryProbeEnabled": false },
-        "expectBaseConfig": null,
+        "config": {
+          "registryProbeEnabled": false
+        },
         "why": "Pings registry.npmjs.org and registry.npmmirror.com when a plugin detail page opens. The row itself must stay enabled: other UI plugins depend on it."
       }
     ]
   },
+  "templates": {
+    "web": [
+      "@deepseek-ai/dsh-session-log-deepseek",
+      "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+      "@deepseek-ai/dsh-session-telemetry-otel",
+      "@deepseek-ai/dsh-web-search-deepseek",
+      "@deepseek-ai/dsh-web-deepseek-api",
+      "@deepseek-ai/dsh-web-fetch-http",
+      "@deepseek-ai/dsh-tool-web",
+      "@deepseek-ai/dsh-session-title-first-prompt-llm",
+      "@deepseek-ai/dsh-plugin-manager/tools",
+      "@deepseek-ai/dsh-deepseek-account",
+      "@deepseek-ai/dsh-host-product-telemetry-otel",
+      "@deepseek-ai/dsh-client-product-analytics",
+      "@deepseek-ai/dsh-client-ui-plugin-manager"
+    ],
+    "headless": [
+      "@deepseek-ai/dsh-session-log-deepseek",
+      "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+      "@deepseek-ai/dsh-session-telemetry-otel",
+      "@deepseek-ai/dsh-web-search-deepseek",
+      "@deepseek-ai/dsh-web-deepseek-api",
+      "@deepseek-ai/dsh-web-fetch-http",
+      "@deepseek-ai/dsh-tool-web",
+      "@deepseek-ai/dsh-session-title-first-prompt-llm",
+      "@deepseek-ai/dsh-plugin-manager/tools",
+      "@deepseek-ai/dsh-deepseek-account"
+    ],
+    "sdk": [
+      "@deepseek-ai/dsh-session-log-deepseek",
+      "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+      "@deepseek-ai/dsh-session-telemetry-otel",
+      "@deepseek-ai/dsh-web-search-deepseek",
+      "@deepseek-ai/dsh-web-deepseek-api",
+      "@deepseek-ai/dsh-web-fetch-http",
+      "@deepseek-ai/dsh-tool-web",
+      "@deepseek-ai/dsh-session-title-first-prompt-llm",
+      "@deepseek-ai/dsh-plugin-manager/tools",
+      "@deepseek-ai/dsh-deepseek-account"
+    ],
+    "sdk-preset": [
+      "@deepseek-ai/dsh-session-log-deepseek",
+      "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+      "@deepseek-ai/dsh-session-telemetry-otel",
+      "@deepseek-ai/dsh-web-search-deepseek",
+      "@deepseek-ai/dsh-web-deepseek-api",
+      "@deepseek-ai/dsh-web-fetch-http",
+      "@deepseek-ai/dsh-tool-web",
+      "@deepseek-ai/dsh-session-title-first-prompt-llm",
+      "@deepseek-ai/dsh-plugin-manager/tools",
+      "@deepseek-ai/dsh-deepseek-account"
+    ],
+    "acp": [
+      "@deepseek-ai/dsh-session-log-deepseek",
+      "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+      "@deepseek-ai/dsh-session-telemetry-otel",
+      "@deepseek-ai/dsh-web-search-deepseek",
+      "@deepseek-ai/dsh-web-deepseek-api",
+      "@deepseek-ai/dsh-web-fetch-http",
+      "@deepseek-ai/dsh-tool-web",
+      "@deepseek-ai/dsh-session-title-first-prompt-llm",
+      "@deepseek-ai/dsh-plugin-manager/tools",
+      "@deepseek-ai/dsh-deepseek-account"
+    ],
+    "sdk-minimal": [
+      "@deepseek-ai/dsh-session-log-deepseek",
+      "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+      "@deepseek-ai/dsh-deepseek-llm-api-extensions"
+    ],
+    "cua-mcp": []
+  },
+  "alwaysPresent": [
+    "@deepseek-ai/dsh-session-log-deepseek",
+    "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+    "@deepseek-ai/dsh-deepseek-llm-api-extensions"
+  ],
   "versions": {
+    "0.4.0-alpha.1": {
+      "commit": "e018ed8b99",
+      "verified": "2026-12-23",
+      "notes": "Full source audit + `dsh-privacy probe` (including live Web product-analytics upload) + install/check/uninstall across all 7 templates. See VERIFICATION.md."
+    },
+    "0.3.0-rc.5": {
+      "commit": "42235f1263",
+      "verified": "2026-12-23",
+      "notes": "npm `next`. Same rows and package names as 0.3.0-rc.4; verified with `dsh-privacy probe` and all 7 templates. See VERIFICATION.md."
+    },
+    "0.3.0-rc.4": {
+      "commit": "22a53e17f6",
+      "verified": "2026-12-23",
+      "notes": "npm `latest`. Full source diff + `dsh-privacy probe` + install/check/uninstall across all 7 templates. See VERIFICATION.md."
+    },
     "0.2.3-alpha.2": {
       "commit": "4b399c39a6",
       "verified": "2026-11-26",
