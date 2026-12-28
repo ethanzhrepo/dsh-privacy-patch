@@ -8,7 +8,7 @@ macOS，Node `26.15.1`；安装 / 检查 / 卸载和 `probe` 另由 CI 在 Linux
 
 对照 `dsh-v0.4.0-alpha.1..dsh-v0.4.0-rc.1`：
 
-- 目标包里，`plugin-manager` 和 `ui-plugin-manager` 各改了一行插件引用解析，`llm-deepseek` 只改了图片 token 与计价，其余没有源码改动。
+- 目标包里，`plugin-manager` 和 `ui-plugin-manager` 各改了一行类型引用，`llm-deepseek` 只改了图片 token 与计价，其余没有源码改动。
 - 内置模板新增 `session-search-sqlite`（本地会话搜索索引）、`input-trigger`、`client-commands`，均不联网。
 - 源码里的外部域名清单没有变化。`remote-config` 仍只在桌面端的 `apps/desktop-host` 里。
 
