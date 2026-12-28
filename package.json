@@ -5,7 +5,10 @@
   "type": "module",
   "license": "MIT",
   "bin": { "dsh-privacy": "bin/dsh-privacy.mjs" },
-  "scripts": { "test": "node --test test/unit.test.mjs" },
+  "scripts": {
+    "test": "node --test test/unit.test.mjs",
+    "test:dsh": "node test/cycle.mjs"
+  },
   "files": ["bin", "lib", "patches", "versions.json", "README.md", "README.en.md", "VERIFICATION.md", "SECURITY.md"],
   "engines": { "node": ">=20" },
   "repository": { "type": "git", "url": "git+https://github.com/ethanzhrepo/dsh-privacy-patch.git" }

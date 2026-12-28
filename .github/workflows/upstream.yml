@@ -1,0 +1,108 @@
+name: New dsh versions
+
+# Once a day: when npm's latest / next / alpha points at a dsh version that versions.json does not list, run the
+# tests against it and open one issue with the results. It never edits versions.json: listing a version means a
+# person has looked at the upstream changes.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      versions: ${{ steps.find.outputs.versions }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 1000 --json title --jq '.[].title' > "$RUNNER_TEMP/titles"
+          versions=$(node .github/scripts/unlisted-versions.mjs < "$RUNNER_TEMP/titles")
+          echo "unlisted versions without an issue: $versions"
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+  # Runs a dsh release nobody has reviewed, so this job gets no write permission.
+  try:
+    needs: find
+    if: needs.find.outputs.versions != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.find.outputs.versions) }}
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          check-latest: true
+      - name: Test and write the report
+        run: |
+          mkdir report "$RUNNER_TEMP/out"
+          dsh="$RUNNER_TEMP/dsh/node_modules/.bin/dsh"
+          section() {
+            local file="$RUNNER_TEMP/out/$1" name=$2 mark=❌; shift 2
+            if "$@" > "$file.log" 2>&1; then mark=✅; fi
+            { echo "### $mark $name"; printf '\n````\n'; tail -c 12000 "$file.log"; printf '\n````\n\n'; } > "$file.md"
+          }
+          section 1 "安装 dsh $VERSION" npm install --prefix "$RUNNER_TEMP/dsh" --no-audit --no-fund "@deepseek-ai/dsh@$VERSION"
+          section 2 "安装 / 检查 / 卸载" node test/cycle.mjs --allow-unverified --dsh "$dsh" &
+          section 3 "probe（核心档）" node bin/dsh-privacy.mjs probe --allow-unverified --dsh "$dsh" &
+          section 4 "probe（严格档）" node bin/dsh-privacy.mjs probe --strict --allow-unverified --dsh "$dsh" &
+          wait
+          {
+            echo "npm 上出现了 \`versions.json\` 里没有的 dsh 版本 \`$VERSION\`。登记之前，\`install\` / \`check\` / \`probe\` 会拒绝在这个版本上运行。"
+            echo
+            echo "下面是自动测试结果（Linux）。通过只说明已知的上传点仍能关掉，**不说明没有新增的上传点**，登记前请对照上游改动。"
+            echo
+            cat "$RUNNER_TEMP"/out/*.md
+          } > "report/$VERSION.md"
+          cat "report/$VERSION.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ matrix.version }}
+          path: report
+
+  report:
+    needs: [find, try]
+    if: ${{ !cancelled() && needs.find.result == 'success' && needs.find.outputs.versions != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: report-*
+          path: reports
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for file in reports/*.md; do
+            version=$(basename "$file" .md)
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "dsh $version 尚未验证" --body-file "$file"
+          done

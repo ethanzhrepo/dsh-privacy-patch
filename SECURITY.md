@@ -4,6 +4,14 @@ This document describes what `dsh-privacy-patch` does, what it does not do, the 
 
 The tool has **zero external dependencies** and consists of a few hundred lines of Node.js ESM (`bin/dsh-privacy.mjs` and `lib/*.mjs`), small enough to audit directly.
 
+## Reporting a vulnerability
+
+Please report security problems privately through [GitHub's private vulnerability reporting](https://github.com/ethanzhrepo/dsh-privacy-patch/security/advisories/new), not in a public issue. Include the dsh version, the profile, and the output of `dsh-privacy check <profile>`.
+
+Data that dsh still sends after `install` on a verified version, and that the README does not list under "Still sent", counts as a security problem here. A new dsh version that is not verified yet does not: open a normal issue for that. Only the latest commit on `main` is supported.
+
+Remove API keys and session contents before you send logs.
+
 ## What this tool does
 
 - **Reads and writes only inside `$DSH_HOME`** (default `~/.dsh`):

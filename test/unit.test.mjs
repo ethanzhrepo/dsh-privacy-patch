@@ -2,8 +2,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseYaml, YamlSubsetError } from '../lib/yaml.mjs'
 import { countMarked, countOurs, entryMatcher, entryYaml, hasOurMarkers, loadVersions, managedBlock, mergeBlock, removeOurs, unmergeBlock } from '../lib/config.mjs'
 import { collectRows, judge } from '../lib/rows.mjs'
@@ -183,5 +185,14 @@ test('files: writeAtomic preserves mode and symlinks, backup keeps newest 3', ()
     assert.equal(backups.length, 3)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('patches: the checked-in files are exactly what `print` writes', () => {
+  const file = name => fileURLToPath(new URL(`../${name}`, import.meta.url))
+  for (const [name, args] of [['core', []], ['strict', ['--strict']]]) {
+    const r = spawnSync(process.execPath, [file('bin/dsh-privacy.mjs'), 'print', ...args], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(readFileSync(file(`patches/${name}.patch.yml`), 'utf8'), r.stdout, `regenerate patches/${name}.patch.yml with \`dsh-privacy print\``)
   }
 })
