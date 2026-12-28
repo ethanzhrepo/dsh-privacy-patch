@@ -69,7 +69,7 @@
 
 ```sh
 f="${DSH_HOME:-$HOME/.dsh}/cordis.patch.yml"
-[ -e "$f" ] && echo "已有 $f，请手动合并" || curl -fsSL --create-dirs -o "$f" \
+[ -e "$f" ] && echo "已有 ${f}，请手动合并" || curl -fsSL --create-dirs -o "$f" \
   https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/patches/core.patch.yml
 ```
 
