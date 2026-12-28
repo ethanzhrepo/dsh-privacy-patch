@@ -44,7 +44,7 @@ These are features. Turning them off removes the feature. Use `strict.patch.yml`
 |---|---|---|
 | Web search and web fetch | Queries go to `api.deepseek.com`, even if you set another API endpoint (and with other vendors' models ※). Fetch contacts the target site. | Both tools return an error and make no connection |
 | Session titles | One extra model request per session (`0.4.0-alpha.1+` routes through `auxiliary-model`, preferring `deepseek-flash` automatically when DeepSeek credentials are present, even if the primary model is another vendor ※) | Title is the first message, truncated |
-| Model-driven plugin install | The model can install plugins from npm or git | Gone in `headless`, `sdk` and `acp`. Still present inside presets in `web` and `sdk-preset`, because preset internals cannot be patched. It asks for approval unless the session runs with full access. |
+| Model-driven plugin install | The model can install plugins from npm or git | Gone in `sdk` (`headless` and `acp` never had it). Still present inside presets in `web` and `sdk-preset`, because preset internals cannot be patched. It asks for approval unless the session runs with full access. |
 | DeepSeek account sign-in ※ | Sends device id, model and OS version; polls notifications; imports chat history from the signed-in account | The account settings page disappears (local zip chat import still works) |
 | Plugin page network probe | Pings npm and npmmirror when you browse or add plugins | No speed probe (opening the detail page of an **uninstalled** offered bundle still fetches its README/images from jsdelivr / unpkg / npmmirror; `plugin-manager` requires at least one CDN source in its schema so it cannot be cleared by config) |
 

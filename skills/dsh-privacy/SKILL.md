@@ -15,7 +15,7 @@ Source of the entries (public, no login):
 - strict: `https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/patches/strict.patch.yml`
 - verified dsh versions: the keys of `versions` in `https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/versions.json`
 
-Use **core** unless the user asks for more. **strict** also removes features: web search and fetch, model-written session titles, plugin installs by the model, and DeepSeek account sign-in. Say so before using it.
+Use **core** unless the user asks for more. **strict** also removes features: web search and fetch, model-written session titles, DeepSeek account sign-in, the registry speed test on the plugin page, and, in `sdk`, plugin installs by the model. In `web` and `sdk-preset` the model can still install plugins, after asking for approval unless the session has full access. Say so before using it.
 
 What the core entries turn off:
 
@@ -29,11 +29,11 @@ What the core entries turn off:
 
 ## Turn off
 
-1. Run `dsh --version`. If the version is not in `versions.json`, continue, but tell the user that nobody has checked whether this version added new uploads.
+1. Run `dsh --version` and tell the user the version, so they notice if an upgrade did not take effect. If it is not in `versions.json`, continue, but say that nobody has checked whether this version added new uploads.
 2. Download the patch file to a temporary place and read it. Apart from comments, it must contain only `- id:` entries with `disabled: true`, plus one `registryProbeEnabled: false` in strict. If it contains anything else, stop and show the user.
 3. Look at the user's file:
    - **Missing, or only comments and `[]`**: write the downloaded file there.
-   - **Already has our block** (from `# >>> dsh-privacy-patch` to `# <<< dsh-privacy-patch`): replace that whole block with the downloaded one. This is also how to update it or to switch between core and strict. If the block is already identical, change nothing and go to Verify. If someone edited entries inside the block, show the user the differences first.
+   - **Already has our block** (from `# >>> dsh-privacy-patch` to `# <<< dsh-privacy-patch`): keep its tier unless the user asks for another one; the `# tier:` line says `core` or `core+strict`. Download the patch for that tier. If the block is identical, change nothing and go to Verify. Otherwise replace the whole block, which is also how to switch tiers. Only if the old block contains something other than `disabled: true` and `registryProbeEnabled: false`, the user edited it: show the differences and ask first.
    - **Has only other entries**: append the downloaded block at the end, starting on a new line, and leave every existing line as it is. If an id is already there outside our block, do not add it twice: it is fine if it has `disabled: true`; otherwise show the user the entry and ask.
    - **Flow style** (`[ { id: … } ]`): block entries cannot follow it. Show the user the block-style equivalent and ask before rewriting.
 
@@ -53,26 +53,36 @@ This prints the final merged config and exits. It starts nothing and sends nothi
 
 First make sure dsh read the file you edited: the output has comments like `patched by <path>/cordis.patch.yml`. If the path is a different one, the user's dsh uses another `DSH_HOME`; find out which before going on.
 
-Then look at the whole row of each id in the patch file. A row runs from `- id: <id>` to the next `- id:` at the same indentation, and `disabled:` can come 15 or more lines after the id, below a long `config:`. Do not judge from the first few lines. This lists every top-level row that has a `disabled` value:
+Then compare the patch file with that output. `patch.yml` is the downloaded patch, `dump.yml` the saved output:
 
 ```sh
-dsh --profile web --dump-config | awk '/^- id: /{id=$3} /^  disabled: /{sub(/^  disabled: /,""); print id ": " $0}'
+awk '
+  FNR == NR { if (/^- id: /) want[$3] = 1; next }
+  /^- id: / { id = $3; if (id in want) state[id] = "ON"; next }
+  !(id in want) { next }
+  /^  disabled: true$/ { state[id] = "off" }
+  id == "ui-plugin-manager" && /^    registryProbeEnabled: false$/ { state[id] = "off" }
+  END { for (i in want) print (i in state ? state[i] : "absent"), i }
+' patch.yml dump.yml
 ```
 
-| Row | Meaning |
+| Result | Meaning |
 |---|---|
-| `disabled: true` | off |
-| `registryProbeEnabled: false` under `config` (only `ui-plugin-manager`) | off |
-| no such row | this profile does not have it |
-| anything else, including `disabled: !!js …` | **still on** |
+| `off` | turned off |
+| `absent` | this profile does not have it |
+| `ON` | **still on**, including a `disabled: !!js …` expression that cannot be judged here |
 
-At least `session-log-deepseek`, `plugin-package-inventory-deepseek` and `deepseek-llm-api-extensions` must be present and off in every profile except `cua-mcp`. If they are missing, dsh probably renamed them: report "cannot confirm", not success. In strict, copies of `tool-web` and `tool-plugin-manager` nested inside presets stay on and cannot be patched; that is expected.
+If you read the output yourself instead, read the whole row, up to the next `- id:` at the same indentation: `disabled:` can come 15 or more lines after the id, below a long `config:`.
+
+At least `session-log-deepseek`, `plugin-package-inventory-deepseek` and `deepseek-llm-api-extensions` must be `off` in every profile except `cua-mcp`. If they are `absent`, dsh probably renamed them: report "cannot confirm", not success. In strict, copies of `tool-web` and `tool-plugin-manager` nested inside presets stay on and cannot be patched; that is expected.
 
 Lines like `patch: entry "product-analytics" not found` on stderr are harmless: that profile lacks the row.
 
 ## Undo
 
-Remove our block, from `# >>> dsh-privacy-patch` to `# <<< dsh-privacy-patch`, and any other entry marked `# dsh-privacy-patch`. Keep everything else, so do not simply restore the backup: the user may have changed the file since. If nothing else is left, delete the file. Then tell the user to restart dsh.
+Remove our block, from `# >>> dsh-privacy-patch` to `# <<< dsh-privacy-patch`, and any other entry marked `# dsh-privacy-patch`. Keep everything else, so do not simply restore the backup: the user may have changed the file since. If nothing else is left, delete the file.
+
+Check with the command above: the core ids should be `ON` again, except those the user had turned off themselves. Tell the user that uploads are on again, to restart dsh, and where the `cordis.patch.yml.bak*` files from earlier are; delete those only if the user agrees.
 
 ## What stays
 
