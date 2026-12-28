@@ -1,6 +1,6 @@
 {
   "name": "dsh-privacy-patch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn off session-log upload, telemetry and other data egress in DeepSeek Harness (dsh), tied to verified dsh versions.",
   "type": "module",
   "license": "MIT",
