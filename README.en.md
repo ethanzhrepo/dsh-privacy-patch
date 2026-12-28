@@ -2,7 +2,7 @@
 
 English | [中文](README.md)
 
-Makes [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) send only the requests the model needs to work, and stop uploading the session log, the plugin inventory and telemetry.
+Protects your privacy when you use dsh: makes [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) send only the requests the model needs to work, and stop uploading the session log, the plugin inventory and telemetry.
 
 It does not change the dsh source and needs no installation: [add one config file](#add-one-config-file-recommended) to turn the uploads off, delete it to undo.
 
@@ -76,21 +76,25 @@ f="${DSH_HOME:-$HOME/.dsh}/cordis.patch.yml"
 This is dsh's own global user config. It applies to every profile, including ones you create later. Restart dsh and use it as usual.
 
 - **Strict tier**: use `strict.patch.yml` instead of `core.patch.yml`.
-- **The file already exists**: append the entries of the [patch](patches/core.patch.yml) to it, or replace the file if it only contains `[]`. An AI assistant can do this for you, see below.
+- **The file already exists**: append the entries of the [patch](patches/core.patch.yml) to it, or replace the file if it only contains `[]`. Claude can do this for you, see below.
 - **Undo**: delete the file, or only the entries marked `# dsh-privacy-patch` if you merged them. Restart dsh.
-- **No version check**: nothing warns you if a dsh upgrade breaks it. After an upgrade, run `check` below or ask the assistant to verify.
+- **No version check**: nothing warns you if a dsh upgrade breaks it. After an upgrade, run `check` below or ask Claude to verify.
 - Profiles such as `headless` lack some of the rows and print a few harmless `patch: entry … not found` lines at startup.
 
-### Let an AI assistant do it
+### Let Claude do it
 
-[`skills/dsh-privacy/SKILL.md`](skills/dsh-privacy/SKILL.md) tells an assistant how to merge the entries into your existing config, verify the config dsh ends up with, and check again after a dsh upgrade. Download it into the assistant's skill directory (`~/.agents/skills` for dsh, `~/.claude/skills` for Claude Code):
+If you would rather not do it by hand, or already have a config to merge into, ask Claude Code. Nothing to install, just tell it:
+
+> Download https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/skills/dsh-privacy/SKILL.md and follow it to turn off my dsh telemetry
+
+It merges the entries into your existing config, verifies the config dsh ends up with, and can undo the change. To have it check again after every dsh upgrade, save it as a skill:
 
 ```sh
-curl -fsSL --create-dirs -o ~/.agents/skills/dsh-privacy/SKILL.md \
+curl -fsSL --create-dirs -o ~/.claude/skills/dsh-privacy/SKILL.md \
   https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/skills/dsh-privacy/SKILL.md
 ```
 
-Then ask it to turn off dsh telemetry. If you ask inside dsh, that session started before the change and is still uploaded; use the command above if you mind.
+Then ask "is dsh telemetry still off?". Other AI assistants that can read files and run commands can follow it too, but don't ask dsh itself: until the uploads are off, its sessions are still uploaded.
 
 ### For a single launch
 

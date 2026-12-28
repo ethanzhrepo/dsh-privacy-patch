@@ -1,9 +1,11 @@
 ---
 name: dsh-privacy
-description: Turn off the data DeepSeek Harness (dsh) uploads beyond the model request itself (session-log copies, the installed-plugin list, feedback telemetry, product analytics) by editing one dsh config file, then verify the result on dsh's composed config. Use when the user wants dsh telemetry or uploads off, wants to check they are still off after a dsh upgrade, or wants to undo it. 关掉、检查或恢复 dsh（DeepSeek Harness）的遥测、会话日志上传和插件清单上报。
+description: Protect the user's privacy in DeepSeek Harness (dsh) on this machine by turning off what it uploads beyond the model request itself (session-log copies, the installed-plugin list, feedback telemetry, product analytics). Edits one dsh config file and verifies the result. Use when the user wants dsh telemetry or uploads off, wants to check they are still off after a dsh upgrade, or wants to undo it. 帮用户关掉、检查或恢复本机 dsh（DeepSeek Harness）的遥测、会话日志上传和插件清单上报。
 ---
 
 # Turn off dsh uploads
+
+You are helping a user protect their privacy in dsh, a separate program installed on their machine. Work from outside dsh. If you are yourself running inside dsh, stop and point the user to the one-line command in the README instead: this session is already being uploaded.
 
 Everything happens in one file, dsh's global user config: `$DSH_HOME/cordis.patch.yml`, by default `~/.dsh/cordis.patch.yml`. dsh applies it on top of every profile. Do not change dsh itself, its `node_modules`, or files under `profiles/`. Answer in the user's language.
 
@@ -54,5 +56,3 @@ Remove the entries marked `# dsh-privacy-patch` and the comment lines around the
 ## What stays
 
 Tell the user once that this does not make dsh send nothing. Model requests still go out, with the messages, tool results, the working directory path, a per-install id and a per-session id, and images are uploaded to the API's `/v1/files`. The full list is under "Still sent" in the [README](https://github.com/ethanzhrepo/dsh-privacy-patch/blob/main/README.en.md).
-
-If you are running inside dsh, this session started before the change and is still uploaded as before.

@@ -2,7 +2,7 @@
 
 [English](README.en.md) | 中文
 
-让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）只发出模型干活必需的请求，不再额外上报会话日志、插件清单和遥测。
+帮你在使用 dsh 时保护自己的隐私：让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）只发出模型干活必需的请求，不再额外上报会话日志、插件清单和遥测。
 
 不改 dsh 源码，也不用安装：[放一个配置文件](#放一个配置文件推荐)就生效，删掉就恢复。
 
@@ -76,21 +76,25 @@ f="${DSH_HOME:-$HOME/.dsh}/cordis.patch.yml"
 这个文件是 dsh 自带的全局用户配置，对所有 profile 生效，包括以后新建的。放好后重启 dsh，照常使用。
 
 - **严格档**：把 `core.patch.yml` 换成 `strict.patch.yml`。
-- **已经有这个文件**：把 [patch](patches/core.patch.yml) 里的条目追加到末尾；如果文件里只有 `[]`，直接替换。也可以交给 AI 助手，见下文。
+- **已经有这个文件**：把 [patch](patches/core.patch.yml) 里的条目追加到末尾；如果文件里只有 `[]`，直接替换。也可以让 Claude 来合并，见下文。
 - **撤销**：删掉这个文件；如果是合并进去的，只删带 `# dsh-privacy-patch` 的条目。然后重启 dsh。
-- **没有版本检查**：dsh 升级后如果失效，不会有提醒。升级后请用下文的 `check` 或 AI 助手复查一次。
+- **没有版本检查**：dsh 升级后如果失效，不会有提醒。升级后请用下文的 `check` 复查一次，或让 Claude 复查。
 - `headless` 这类 profile 没有其中几项，启动时会多打几行无害的 `patch: entry … not found`。
 
-### 让 AI 助手来做
+### 让 Claude 帮你关
 
-[`skills/dsh-privacy/SKILL.md`](skills/dsh-privacy/SKILL.md) 教助手把条目合并进你已有的配置、核对 dsh 最终生效的配置，以及在 dsh 升级后复查。下载到助手的 skill 目录（dsh 用 `~/.agents/skills`，Claude Code 用 `~/.claude/skills`）：
+不想自己动手，或者已经有配置需要合并，可以交给 Claude Code。不用装任何东西，直接对它说：
+
+> 下载 https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/skills/dsh-privacy/SKILL.md ，按里面的步骤关掉我的 dsh 遥测
+
+它会把条目合并进你已有的配置，核对 dsh 最终生效的配置，也能帮你恢复原样。以后每次升级 dsh 都想让它复查的话，可以存成 skill：
 
 ```sh
-curl -fsSL --create-dirs -o ~/.agents/skills/dsh-privacy/SKILL.md \
+curl -fsSL --create-dirs -o ~/.claude/skills/dsh-privacy/SKILL.md \
   https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/skills/dsh-privacy/SKILL.md
 ```
 
-然后对它说"关掉 dsh 的遥测"。如果是在 dsh 里说，这个会话本身开始于关闭之前，仍会照常上报；介意的话用上面的命令。
+之后说"检查一下 dsh 遥测还关着吗"就行。其他能读文件、跑命令的 AI 助手也可以照做，但不要让 dsh 自己来：关掉之前，它的会话照样会上报。
 
 ### 只对一次启动生效
 
