@@ -180,6 +180,21 @@
     "@deepseek-ai/dsh-deepseek-llm-api-extensions"
   ],
   "versions": {
+    "0.4.0-rc.1": {
+      "commit": "a27af8b272",
+      "verified": "2026-12-28",
+      "notes": "npm `latest` and `next`. Source diff from 0.4.0-alpha.1 + `dsh-privacy probe` + socket-level capture + install/check/uninstall across all 7 templates. See VERIFICATION.md."
+    },
+    "0.4.0-alpha.3": {
+      "commit": "aea4633933",
+      "verified": "2026-12-28",
+      "notes": "npm `alpha`. Same target rows as 0.4.0-rc.1; verified with `dsh-privacy probe` and all 7 templates. See VERIFICATION.md."
+    },
+    "0.4.0-alpha.2": {
+      "commit": "22f5e5ba5f",
+      "verified": "2026-12-28",
+      "notes": "Same target rows as 0.4.0-rc.1; verified with `dsh-privacy probe` and all 7 templates. See VERIFICATION.md."
+    },
     "0.4.0-alpha.1": {
       "commit": "e018ed8b99",
       "verified": "2026-12-23",
@@ -188,12 +203,12 @@
     "0.3.0-rc.5": {
       "commit": "42235f1263",
       "verified": "2026-12-23",
-      "notes": "npm `next`. Same rows and package names as 0.3.0-rc.4; verified with `dsh-privacy probe` and all 7 templates. See VERIFICATION.md."
+      "notes": "Same rows and package names as 0.3.0-rc.4; verified with `dsh-privacy probe` and all 7 templates. See VERIFICATION.md."
     },
     "0.3.0-rc.4": {
       "commit": "22a53e17f6",
       "verified": "2026-12-23",
-      "notes": "npm `latest`. Full source diff + `dsh-privacy probe` + install/check/uninstall across all 7 templates. See VERIFICATION.md."
+      "notes": "Full source diff + `dsh-privacy probe` + install/check/uninstall across all 7 templates. See VERIFICATION.md."
     },
     "0.2.3-alpha.2": {
       "commit": "4b399c39a6",

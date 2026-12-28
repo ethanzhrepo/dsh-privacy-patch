@@ -4,21 +4,24 @@
 
 让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）只发出模型干活必需的请求，不再额外上报会话日志、插件清单和遥测。
 
-不改 dsh 源码，只改 dsh 自己的配置文件；随时可以卸载。
+不改 dsh 源码，也不用安装：[放一个配置文件](#放一个配置文件推荐)就生效，删掉就恢复。
 
-> 非官方社区项目，与 DeepSeek 无关。仅针对已验证的 CLI / Web 版本（不支持桌面 App），遇到未验证版本默认拒绝运行，避免 dsh 升级后静默失效。
+> 非官方社区项目，与 DeepSeek 无关。仅针对下列已验证的 CLI / Web 版本，桌面 App 没有实际验证过。dsh 升级后请重新检查一次。
 
 ## 支持的 dsh 版本
 
 | dsh 版本 | 验证日期 |
 |---|---|
-| `0.4.0-alpha.1`（npm `alpha` / `master`） | 2026-12-23 |
-| `0.3.0-rc.5`（npm `next`） | 2026-12-23 |
-| `0.3.0-rc.4`（npm `latest` 默认版本） | 2026-12-23 |
+| `0.4.0-rc.1`（npm `latest` 默认版本） | 2026-12-28 |
+| `0.4.0-alpha.3`（npm `alpha`） | 2026-12-28 |
+| `0.4.0-alpha.2` | 2026-12-28 |
+| `0.4.0-alpha.1` | 2026-12-23 |
+| `0.3.0-rc.5` | 2026-12-23 |
+| `0.3.0-rc.4` | 2026-12-23 |
 | `0.2.3-alpha.2` | 2026-11-26 |
 | `0.2.2-rc.5` | 2026-11-26 |
 
-验证方法和结果见 [VERIFICATION.md](VERIFICATION.md)。其他版本可加 `--allow-unverified` 自行跑 `check` 和 `probe` 确认。
+验证方法和结果见 [VERIFICATION.md](VERIFICATION.md)。其他版本可以用[检查和抓包工具](#检查和抓包工具可选)加 `--allow-unverified` 自行确认。
 
 ## 效果
 
@@ -31,19 +34,19 @@
 | 提交反馈时的会话日志、宿主/shell 环境（`0.3.0+`）和匿名 id | DeepSeek 的遥测服务器 `dsh-otel-collector.deepseeksvc.com` | 不再发出 |
 | Web 版（`0.4.0-alpha.1` 起）和桌面版的界面操作与上下文压缩事件，附带系统版本、CPU、内存、设备 id | 同上 | Web 版不再发出；桌面版见下文"注意" |
 
-四项都已用假端点实际抓包确认：装之前抓得到，装之后没有了（其中产品分析在 `0.4.0-alpha.1` 的 Web profile 上实测确认；桌面版见下文"注意"）。
+四项都已用假端点实际抓包确认：装之前抓得到，装之后没有了（其中产品分析在 `0.4.0` 各版本的 Web profile 上实测确认；桌面版见下文"注意"）。
 
-### 加 `--strict` 后再关掉
+### 严格档再关掉的
 
-这些是功能，关掉会少功能，按需选用：
+这些是功能，关掉会少功能，按需选用（`strict.patch.yml`，或脚本的 `--strict`）：
 
 | 功能 | 原来的行为 | 关掉后 |
 |---|---|---|
-| 联网搜索、网页抓取 | 搜索词发给 `api.deepseek.com`（用其他厂商的模型也一样 ※）；网页抓取直接访问目标网站 | 模型调用这两个工具会直接报错，不联网 |
+| 联网搜索、网页抓取 | 搜索词发给 `api.deepseek.com`，即使你把 API 地址改成了别处（用其他厂商的模型也一样 ※）；网页抓取直接访问目标网站 | 模型调用这两个工具会直接报错，不联网 |
 | 会话标题 | 每个会话额外发一次模型请求生成标题（`0.4.0-alpha.1` 起通过 `auxiliary-model` 自动优先选 `deepseek-flash`，即使主模型用第三方厂商、只要配了 DeepSeek 凭据也会发往 DeepSeek ※） | 标题改为截取第一条消息 |
 | 让模型安装插件 | 模型可以从 npm 或 git 安装插件 | `headless`、`sdk`、`acp` 下没有这个工具了；Web 和 `sdk-preset` 的 preset 内部副本还在，因为 preset 内部的配置改不到（不是"完全访问"权限模式时，安装前会先请求你批准） |
 | DeepSeek 账号登录 ※ | 登录时发送设备 id、机型、系统版本，登录后定时拉取通知，以及从账号导出聊天记录导入 | 设置里的账号页消失（本地 zip 聊天记录导入不受影响） |
-| 插件页的网络探测 ※ | 打开插件详情页时访问 npm 和 npmmirror 测速 | 不再测速（但打开**未安装**的推荐插件详情页时，`plugin-manager` 仍会从 jsdelivr / unpkg / npmmirror 拉取说明文档与图片，其 schema 要求至少保留一个源、无法通过配置清空） |
+| 插件页的网络探测 | 在插件页浏览、添加插件时访问 npm 和 npmmirror 测速 | 不再测速（但打开**未安装**的推荐插件详情页时，`plugin-manager` 仍会从 jsdelivr / unpkg / npmmirror 拉取说明文档与图片，其 schema 要求至少保留一个源、无法通过配置清空） |
 
 ※ 只读过源码确认了原来的行为，没有实际触发过；关掉这一点在配置层面确认过。
 
@@ -51,7 +54,8 @@
 
 这些靠配置关不掉：
 
-- **模型请求本身**：系统提示词、你的消息、这一步需要的工具结果。模型干活必须用到。
+- **模型请求本身**：系统提示词、你的消息、这一步需要的工具结果。模型干活必须用到。其中包含工作目录和 dsh 安装目录的完整路径，通常带有你的系统用户名。
+- **图片**：你发的和模型读取的图片会单独上传到 API 地址的 `/v1/files`，默认申请保留 7 天（使用 DeepSeek 模型时）。
 - **几个请求头**：每份安装一个的匿名 id（`x-deepseek-harness-user-id`，可以用下文的 `pin-anonymous-id` 换成公共值）、每个会话一个的会话 id（`x-deepseek-harness-session-id`），以及上下文压缩请求时的 `x-deepseek-harness-compact`。
 - **User-Agent**：带 dsh 版本号和 profile 名，所以 profile 名里不要放敏感信息。
 - **获取模型列表的请求**，发给你配置的 API 地址。
@@ -61,30 +65,70 @@
 
 ## 怎么用
 
+### 放一个配置文件（推荐）
+
+```sh
+f="${DSH_HOME:-$HOME/.dsh}/cordis.patch.yml"
+[ -e "$f" ] && echo "已有 $f，请手动合并" || curl -fsSL --create-dirs -o "$f" \
+  https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/patches/core.patch.yml
+```
+
+这个文件是 dsh 自带的全局用户配置，对所有 profile 生效，包括以后新建的。放好后重启 dsh，照常使用。
+
+- **严格档**：把 `core.patch.yml` 换成 `strict.patch.yml`。
+- **已经有这个文件**：把 [patch](patches/core.patch.yml) 里的条目追加到末尾；如果文件里只有 `[]`，直接替换。也可以交给 AI 助手，见下文。
+- **撤销**：删掉这个文件；如果是合并进去的，只删带 `# dsh-privacy-patch` 的条目。然后重启 dsh。
+- **没有版本检查**：dsh 升级后如果失效，不会有提醒。升级后请用下文的 `check` 或 AI 助手复查一次。
+- `headless` 这类 profile 没有其中几项，启动时会多打几行无害的 `patch: entry … not found`。
+
+### 让 AI 助手来做
+
+[`skills/dsh-privacy/SKILL.md`](skills/dsh-privacy/SKILL.md) 教助手把条目合并进你已有的配置、核对 dsh 最终生效的配置，以及在 dsh 升级后复查。下载到助手的 skill 目录（dsh 用 `~/.agents/skills`，Claude Code 用 `~/.claude/skills`）：
+
+```sh
+curl -fsSL --create-dirs -o ~/.agents/skills/dsh-privacy/SKILL.md \
+  https://raw.githubusercontent.com/ethanzhrepo/dsh-privacy-patch/main/skills/dsh-privacy/SKILL.md
+```
+
+然后对它说"关掉 dsh 的遥测"。如果是在 dsh 里说，这个会话本身开始于关闭之前，仍会照常上报；介意的话用上面的命令。
+
+### 只对一次启动生效
+
+```sh
+dsh web --patch patches/core.patch.yml
+```
+
+不写任何配置，但每次都要带上，漏一次那次就照常上报。`--patch` 要紧跟在 profile 名后面。
+
+### 检查和抓包工具（可选）
+
 需要 Node 20 以上（运行 `dsh` 本身以 `dsh` 要求的 Node 版本为准），不用装依赖。
 
 ```sh
 git clone https://github.com/ethanzhrepo/dsh-privacy-patch.git
 cd dsh-privacy-patch
-
-node bin/dsh-privacy.mjs install web        # 对自己用的每个 profile 各装一次
-node bin/dsh-privacy.mjs install headless
-node bin/dsh-privacy.mjs check web          # 逐行显示状态，最后一行是 OK
 ```
 
-- `install <profile> --strict` 连功能一起关掉，见上文"加 `--strict` 后再关掉"。
-- 装完照常用 `dsh web`、`dsh headless`，不需要额外参数。
-- 随附的 `web`、`headless`、`sdk`、`sdk-preset`、`acp`、`sdk-minimal`、`cua-mcp`（无模型/遥测行，无需写入条目）以及你自己建的 profile 都支持，例如 `install acme`。
-- `DSH_HOME` 的处理和 dsh 相同，默认是 `~/.dsh`。
-- 从源码运行 dsh 的话，加 `--dsh <源码目录>/apps/cli/lib/bin.js`。
-
-**升级 dsh 之后**，先更新本仓库再检查：
+**检查是否生效**，每次升级 dsh 之后都跑一次。上面几种方式里，除了 `--patch` 都能检查；用严格档的话加 `--strict`：
 
 ```sh
-git pull && node bin/dsh-privacy.mjs check web
+git pull && node bin/dsh-privacy.mjs check web    # 逐行显示状态，最后一行是 OK
 ```
 
 `check` 不通过就说明失效了：可能是新版本改了配置项，也可能是别的配置又把上传打开了。新版本还没在本仓库验证过时，工具会拒绝运行（退出码 2）。这时可以等仓库更新，也可以加 `--allow-unverified` 自己跑 `check` 和 `probe` 确认。
+
+**只装到某个 profile**，而不是全部：
+
+```sh
+node bin/dsh-privacy.mjs install web
+```
+
+- 装之前检查 dsh 版本，装之后核对最终配置，不通过就自动还原。没装的 profile 照常上报。
+- `install <profile> --strict` 连功能一起关掉，见上文"严格档再关掉的"。
+- 随附的 `web`、`headless`、`sdk`、`sdk-preset`、`acp`、`sdk-minimal`、`cua-mcp`（无模型/遥测行，无需写入条目）以及你自己建的 profile 都支持，例如 `install acme`。
+- `DSH_HOME` 的处理和 dsh 相同，默认是 `~/.dsh`。
+- 从源码运行 dsh 的话，加 `--dsh <源码目录>/apps/cli/lib/bin.js`。
+- 卸载用 `uninstall web`，只删本工具写进去的条目，你自己的配置原样保留。
 
 **亲眼看效果：**
 
@@ -93,22 +137,6 @@ node bin/dsh-privacy.mjs probe [--strict]
 ```
 
 在临时目录里起一个假的 API 端点和遥测端点，分别跑一遍不打 patch 和打了 patch 的 dsh，打印两次各发出了什么。大约两分钟，不碰你自己的 dsh 配置，也不会有数据离开本机。
-
-**卸载：**
-
-```sh
-node bin/dsh-privacy.mjs uninstall web
-```
-
-只删本工具写进去的条目，你自己的配置原样保留。
-
-**不想跑脚本：** 直接用 `patches/core.patch.yml`（或 `strict.patch.yml`）：
-
-```sh
-dsh web --patch patches/core.patch.yml
-```
-
-缺点是没有版本检查，dsh 升级后失效了不会提醒你；另外，有些 profile 缺其中几行，启动时会多打一行无害的 `patch: entry … not found`。
 
 **可选：固定匿名 id**
 
@@ -121,8 +149,7 @@ node bin/dsh-privacy.mjs unpin-anonymous-id   # 恢复原来的 id
 
 ### 注意
 
-- **桌面 App 不支持。** 桌面版的 `desktop` profile 只能由 Electron 应用管理，命令行运行不了，没法安装和检查；此外桌面版包含私有的 `remote-config`（拉取 `harness.deepseek.com/api/v0/config`）和自动更新检查，不在 CLI 组合里。
-- **每个 profile 要分别安装。** 没装的 profile 照常上报。
+- **桌面 App 没有实际验证过。** 从源码和离线合成的配置看，它也读同一个全局配置文件，"装上后不再发出"里的四项应该会一并关掉，但没有真正运行过，脚本也检查不了它。桌面版私有的 `remote-config`（拉取 `harness.deepseek.com/api/v0/config`）和自动更新检查不受影响，仍会联网。
 
 ## 安全性
 

@@ -1,5 +1,48 @@
 # 验证记录
 
+## 2026-12-28 跟进验证（`0.4.0-alpha.2`、`0.4.0-alpha.3`、`0.4.0-rc.1`）
+
+macOS，Node `26.15.1`；安装 / 检查 / 卸载和 `probe` 另由 CI 在 Linux、Node 24 上运行。被测版本均来自 npm：`0.4.0-rc.1`（`latest` / `next`，commit `a27af8b272`）、`0.4.0-alpha.3`（`alpha`，commit `aea4633933`）、`0.4.0-alpha.2`（commit `22f5e5ba5f`）。
+
+### 1. 上游变更
+
+对照 `dsh-v0.4.0-alpha.1..dsh-v0.4.0-rc.1`：
+
+- 目标包里，`plugin-manager` 和 `ui-plugin-manager` 各改了一行插件引用解析，`llm-deepseek` 只改了图片 token 与计价，其余没有源码改动。
+- 内置模板新增 `session-search-sqlite`（本地会话搜索索引）、`input-trigger`、`client-commands`，均不联网。
+- 源码里的外部域名清单没有变化。`remote-config` 仍只在桌面端的 `apps/desktop-host` 里。
+
+### 2. `dsh-privacy probe` 与安装流程
+
+- 3 个版本 × 2 档 × `headless`、`web` 共 12 组，全部 `probe OK`，输出与 `0.4.0-alpha.1` 相同。
+- 3 个版本 × 7 个模板的 `install` → `check` → 严格档 `install` → `check` → `uninstall`（`test/cycle.mjs`）全部通过，patch 文件逐字节还原。
+- 3 个版本 × 7 个模板的 `--dump-default-config` 与 dsh 自带的 `yaml` 包比对，全部一致。
+
+### 3. 更严格的抓包（只做了 `0.4.0-rc.1`）
+
+`probe` 的假模型只返回 400，也看不到绕过代理的连接。这次让假模型正常返回，触发子代理、`web_search`、`web_fetch` 和 `read_image`，在每个 Node 进程的 socket 与 DNS 层记录并拦截非本机连接，并用无头 Chrome 自动点击 Web 界面：
+
+| | 请求里的 `dsh_*` 字段和子代理请求头 | OTel 上传 | 非本机连接 |
+|---|---|---|---|
+| 不打 patch | 有 | Web 2 次 | `api.deepseek.com`（搜索）、被抓取的网站 |
+| 核心档 | 无 | 0 | 同上；另外在插件页浏览、添加插件时连接 `registry.npmjs.org` 和 `registry.npmmirror.com` |
+| 严格档 | 无 | 0 | 无 |
+
+- 浏览器没有向任何外部地址发请求。
+- `web_search` 在 `DEEPSEEK_BASE_URL` 指向本机时仍连接 `api.deepseek.com`。
+- 模型请求的首条消息包含工作目录和 dsh 安装目录的完整路径。
+- 图片通过 `POST /v1/files` 单独上传，默认过期时间 7 天（`DEFAULT_FILE_EXPIRY_SECONDS`，`0.2.2-rc.5` 起就是如此）。
+
+### 4. 全局配置文件
+
+`$DSH_HOME/cordis.patch.yml` 在 profile 自己的 patch 之后、`--patch` 之前应用。把 `patches/core.patch.yml` 或 `strict.patch.yml` 直接放在这里：
+
+- `versions.json` 里全部 8 个版本 × 2 档 × 各自的内置模板，最终配置里目标行全部关闭；放好之后再新建的 profile 同样生效（`0.4.0-rc.1`）。
+- `0.4.0-rc.1` 上两档 × `headless`、`web` 按第 3 节的方法抓包，结果与逐个 profile 安装相同。
+- 桌面版只离线验证：用 dsh 自己的 `composeEntries` 合成 `base` + `web-app` + `desktop-host` 三层再叠加这个文件，核心档 6 行全部关闭。没有运行过桌面 App。
+
+---
+
 ## 2026-12-23 跟进验证（`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`）
 
 macOS，Node `24.22.3`（另在 Node `22.13.0` 上跑了本工具单元测试）。
@@ -152,9 +195,8 @@ headers still sent: user-agent, x-deepseek-harness-user-id, x-deepseek-harness-s
 
 ## 没有验证的
 
-- **桌面 App**：名为 `desktop` 的 profile 只能由 Electron 应用管理，命令行起不来，本工具不支持。桌面版的 `remote-config`、自动更新以及桌面进程内的产品分析不在本工具覆盖范围。
+- **桌面 App**：没有运行过，只离线验证了配置合成（见 2026-12-28 第 4 节）。桌面版的 `remote-config` 和自动更新不在覆盖范围。
 - **账号登录和通知轮询**：没有真实账号，只在配置层面确认 `deepseek-account` 已关闭。
-- **`ui-plugin-manager` 的 npm 探测**：只确认了配置值 `registryProbeEnabled: false` 已生效，没有打开插件详情页去触发探测。
 - **Web 设置页真实的保存流程**：仅用 dsh 自带的同一个 `yaml` 库重放过写法，没有在浏览器里点击保存。
-- **不遵守代理设置的连接**：运行时测试看不到，只靠源码排查。
-- **Linux 和 Windows**。
+- **不遵守代理设置的连接**：`0.4.0-rc.1` 已在 socket 层抓过；更早的版本只靠源码排查。
+- **Windows**。

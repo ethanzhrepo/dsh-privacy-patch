@@ -8,7 +8,7 @@ The tool has **zero external dependencies** and consists of a few hundred lines 
 
 Please report security problems privately through [GitHub's private vulnerability reporting](https://github.com/ethanzhrepo/dsh-privacy-patch/security/advisories/new), not in a public issue. Include the dsh version, the profile, and the output of `dsh-privacy check <profile>`.
 
-Data that dsh still sends after `install` on a verified version, and that the README does not list under "Still sent", counts as a security problem here. A new dsh version that is not verified yet does not: open a normal issue for that. Only the latest commit on `main` is supported.
+Data that dsh still sends on a verified version with the patch in place, and that the README does not list under "Still sent", counts as a security problem here. A new dsh version that is not verified yet does not: open a normal issue for that. Only the latest commit on `main` is supported.
 
 Remove API keys and session contents before you send logs.
 
@@ -39,7 +39,8 @@ Remove API keys and session contents before you send logs.
 ## Known limits
 
 - **Already-running `dsh` processes** keep their old config until restarted.
+- **The global patch file on its own has no version gate.** When `patches/*.patch.yml` is used directly as `$DSH_HOME/cordis.patch.yml` (or through the skill), nothing refuses an unverified dsh version. Run `dsh-privacy check <profile>` after an upgrade.
 - **Launch-time `--patch` overlays** passed when starting `dsh` are not visible to `dsh-privacy check`.
-- **Desktop app (`desktop` profile)** is managed exclusively by the Electron app and cannot be booted or dumped from the CLI, so it is not supported here. In addition, the Desktop app includes private features such as `remote-config` (`https://harness.deepseek.com/api/v0/config`) and auto-update checks that are outside CLI compositions.
+- **Desktop app (`desktop` profile)** is managed exclusively by the Electron app and cannot be booted or dumped from the CLI, so this tool cannot install into it or check it. In addition, the Desktop app includes private features such as `remote-config` (`https://harness.deepseek.com/api/v0/config`) and auto-update checks that are outside CLI compositions.
 - **Connections that ignore proxy variables** cannot be caught by `probe`'s local recording proxy; treat `probe` as an empirical lower bound complemented by source audit (see [VERIFICATION.md](VERIFICATION.md)).
 - **Hardcoded headers and tool execution**: request headers hardcoded in the DeepSeek adapter (`x-deepseek-harness-user-id`, `x-deepseek-harness-session-id`, `x-deepseek-harness-compact`, `user-agent`), commands executed by the model (e.g. bash), configured MCP servers, and remote images in Markdown cannot be disabled via `cordis.patch.yml`.

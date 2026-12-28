@@ -1,5 +1,5 @@
 # >>> dsh-privacy-patch: entries marked "# dsh-privacy-patch" are managed by `dsh-privacy`
-# tier: core+strict; verified for dsh 0.4.0-alpha.1; https://github.com/ethanzhrepo/dsh-privacy-patch
+# tier: core+strict; verified for dsh 0.4.0-rc.1; https://github.com/ethanzhrepo/dsh-privacy-patch
 - id: session-log-deepseek # dsh-privacy-patch
   disabled: true
 - id: plugin-package-inventory-deepseek # dsh-privacy-patch

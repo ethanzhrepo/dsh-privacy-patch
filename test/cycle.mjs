@@ -1,8 +1,9 @@
 // Integration test against a real dsh: install → check → install --strict → check → uninstall on every shipped
 // profile, each in its own throw-away DSH_HOME, and the profile patch file must end up byte-identical.
+// Then the setup the README recommends: patches/strict.patch.yml as the global $DSH_HOME/cordis.patch.yml must pass `check`.
 // Usage: node test/cycle.mjs [--dsh <path>] [--allow-unverified]
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +14,7 @@ const argv = process.argv.slice(2)
 const unverified = argv.includes('--allow-unverified')
 const dsh = dshCommand(argv.includes('--dsh') ? argv[argv.indexOf('--dsh') + 1] : undefined)
 const cli = fileURLToPath(new URL('../bin/dsh-privacy.mjs', import.meta.url))
+const strictPatch = fileURLToPath(new URL('../patches/strict.patch.yml', import.meta.url))
 // Nothing here should need the network; a dead proxy makes sure nothing uses it unnoticed.
 const DEAD = 'http://127.0.0.1:9'
 
@@ -45,6 +47,9 @@ async function cycle(profile) {
     const r = await run([process.execPath, cli], ['uninstall', profile, '--dsh', dsh.at(-1)], env)
     if (r.status !== 0) return `\`uninstall ${profile}\` exited ${r.status}:\n${r.output}`
     if (read() !== before) return `uninstall did not restore cordis.patch.yml:\n${read()}`
+    copyFileSync(strictPatch, join(env.DSH_HOME, 'cordis.patch.yml'))
+    const g = await run([process.execPath, cli], ['check', profile, '--strict', ...common], env)
+    if (g.status !== 0) return `\`check\` with only the global patch file exited ${g.status}:\n${g.output}`
     return undefined
   } finally {
     rmSync(home, { recursive: true, force: true })
